@@ -117,10 +117,18 @@ namespace FileAnalyzerWinForm.View
 
             using (MainForm mainForm = new MainForm())
             {
-                mainForm.ShowDialog();
-            }
+                if (mainForm.ShowDialog() == DialogResult.OK)
+                {
+                    txtUsername.Clear();
+                    txtPassword.Clear();
 
-            this.Close();
+                    this.Show();
+                }
+                else
+                {
+                    this.Close();
+                }
+            }
 
         }
     }

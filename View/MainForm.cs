@@ -155,6 +155,7 @@ namespace FileAnalyzerWinForm.View
             cmbFileType.Enabled = !busy;
             btnUpload.Enabled = !busy && cmbFileType.SelectedIndex >= 0;
             btnExportJson.Enabled = !busy && _lastResult != null;
+            btnLogout.Enabled = !busy;
         }
 
         private void btnExportJson_Click(object sender, EventArgs e)
@@ -209,6 +210,12 @@ namespace FileAnalyzerWinForm.View
                     return false;
                 });
             }
+        }
+
+        private void btnLogout_Click(object sender, EventArgs e)
+        {
+            this.DialogResult = DialogResult.OK;
+            this.Close();
         }
     }
 }
