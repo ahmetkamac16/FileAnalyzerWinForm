@@ -25,6 +25,7 @@ namespace FileAnalyzer.WinForms.Views
             ILogger<MainForm> logger)
         {
             InitializeComponent();
+            EnableFileDrop(this);
             _readerFactory = readerFactory;
             _folderService = folderService;
             _analysisService = analysisService;
@@ -64,6 +65,59 @@ namespace FileAnalyzer.WinForms.Views
         private async void lvDocuments_ItemActivate(object? sender, EventArgs e) => await AnalyzeSelectedDocumentAsync();
 
         private async void btnAnalyze_Click(object? sender, EventArgs e) => await AnalyzeSelectedDocumentAsync();
+
+        private async void btnBrowse_Click(object? sender, EventArgs e)
+        {
+            if (cmbFileType.SelectedItem is not FileTypeOption option)
+            {
+                return;
+            }
+
+            using var dialog = new OpenFileDialog
+            {
+                Title = "Select a document to analyze",
+                Filter = option.ToFileDialogFilter(),
+                InitialDirectory = _folderService.FolderPath,
+                RestoreDirectory = true
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            await AnalyzeExternalFileAsync(dialog.FileName);
+        }
+        private void Control_DragEnter(object? sender, DragEventArgs e)
+        {
+            bool hasFiles = e.Data?.GetDataPresent(DataFormats.FileDrop) == true;
+            e.Effect = hasFiles && !_isBusy ? DragDropEffects.Copy : DragDropEffects.None;
+        }
+
+        private async void Control_DragDrop(object? sender, DragEventArgs e)
+        {
+            if (e.Data?.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0)
+            {
+                return;
+            }
+
+            // Let Windows finish the drop first; otherwise a message box here would freeze File Explorer.
+            await Task.Yield();
+
+            if (paths.Length > 1)
+            {
+                ShowWarning("Please drop a single file. Only one document can be analyzed at a time.");
+                return;
+            }
+
+            if (Directory.Exists(paths[0]))
+            {
+                ShowWarning("Folders cannot be analyzed. Please drop a single file.");
+                return;
+            }
+
+            await AnalyzeExternalFileAsync(paths[0]);
+        }
 
         private void btnLogout_Click(object? sender, EventArgs e)
         {
@@ -129,6 +183,20 @@ namespace FileAnalyzer.WinForms.Views
             }
 
             await AnalyzeAsync(document.FullPath);
+        }
+
+        private async Task AnalyzeExternalFileAsync(string filePath)
+        {
+            if (!_readerFactory.IsSupported(filePath))
+            {
+                string fileName = Path.GetFileName(filePath);
+                _logger.LogWarning("Unsupported file selected: {FileName}", fileName);
+                ShowWarning($"'{fileName}' is not a supported file type.{Environment.NewLine}" +
+                            $"Supported types: {string.Join(", ", _readerFactory.SupportedExtensions)}");
+                return;
+            }
+
+            await AnalyzeAsync(filePath);
         }
 
         private async Task AnalyzeAsync(string filePath)
@@ -218,6 +286,7 @@ namespace FileAnalyzer.WinForms.Views
             progressAnalysis.Visible = busy;
             cmbFileType.Enabled = !busy;
             btnRefresh.Enabled = !busy;
+            btnBrowse.Enabled = !busy;
             btnLogout.Enabled = !busy;
             UpdateActionButtons();
         }
@@ -232,5 +301,17 @@ namespace FileAnalyzer.WinForms.Views
 
         private static void ShowError(string message) =>
             MessageBox.Show(message, "Analysis Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+        private void EnableFileDrop(Control control)
+        {
+            control.AllowDrop = true;
+            control.DragEnter += Control_DragEnter;
+            control.DragDrop += Control_DragDrop;
+
+            foreach (Control child in control.Controls)
+            {
+                EnableFileDrop(child);
+            }
+        }
     }
 }
