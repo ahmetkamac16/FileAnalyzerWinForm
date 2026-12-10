@@ -57,6 +57,7 @@ partial class MainForm
         statusMain = new StatusStrip();
         progressAnalysis = new ToolStripProgressBar();
         lblStatus = new ToolStripStatusLabel();
+        btnBrowse = new Button();
         pnlHeader.SuspendLayout();
         pnlToolbar.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)splitMain).BeginInit();
@@ -109,6 +110,7 @@ partial class MainForm
         // 
         // pnlToolbar
         // 
+        pnlToolbar.Controls.Add(btnBrowse);
         pnlToolbar.Controls.Add(lblDocumentsFolder);
         pnlToolbar.Controls.Add(btnRefresh);
         pnlToolbar.Controls.Add(cmbFileType);
@@ -124,9 +126,9 @@ partial class MainForm
         lblDocumentsFolder.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         lblDocumentsFolder.AutoEllipsis = true;
         lblDocumentsFolder.ForeColor = SystemColors.GrayText;
-        lblDocumentsFolder.Location = new Point(370, 17);
+        lblDocumentsFolder.Location = new Point(470, 17);
         lblDocumentsFolder.Name = "lblDocumentsFolder";
-        lblDocumentsFolder.Size = new Size(855, 20);
+        lblDocumentsFolder.Size = new Size(600, 20);
         lblDocumentsFolder.TabIndex = 3;
         lblDocumentsFolder.Text = "Documents: ";
         // 
@@ -394,6 +396,16 @@ partial class MainForm
         lblStatus.Text = "Ready";
         lblStatus.TextAlign = ContentAlignment.MiddleLeft;
         // 
+        // btnBrowse
+        // 
+        btnBrowse.Location = new Point(364, 12);
+        btnBrowse.Name = "btnBrowse";
+        btnBrowse.Size = new Size(90, 28);
+        btnBrowse.TabIndex = 4;
+        btnBrowse.Text = "Browse...";
+        btnBrowse.UseVisualStyleBackColor = true;
+        btnBrowse.Click += btnBrowse_Click;
+        // 
         // MainForm
         // 
         AutoScaleDimensions = new SizeF(7F, 17F);
@@ -464,4 +476,5 @@ partial class MainForm
     private StatusStrip statusMain;
     private ToolStripProgressBar progressAnalysis;
     private ToolStripStatusLabel lblStatus;
+    private Button btnBrowse;
 }
