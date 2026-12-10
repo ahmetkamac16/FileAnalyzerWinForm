@@ -95,6 +95,11 @@ FileAnalyzer.slnx
 - Uygulama akışını `Program.cs` yönetir: her oturum ayrı bir DI scope'unda çalışır (LoginForm → MainForm). Logout, MainForm'daki `LogoutRequested` özelliğiyle bildirilir ve yeni bir LoginForm açılır. Formlar birbirini oluşturmaz.
 - Auth servisleri ve kullanıcı dosyası yolu (`Users/users.txt`) WinForms `Program.cs`'te kaydedilir; ConsoleApp kimlik doğrulama kullanmaz.
 - Olay metotlarında `sender` parametresi `object?` olarak yazılır.
+- Görünüme özel yardımcılar (`FileTypeOption`, `DisplayFormatter`) `Presentation/` altındadır; iş mantığı içermez, Core'dan gelen veriyi gösterime hazırlar.
+- Dosya türü ComboBox'ı `FileTypeOption.CreateAll(FileReaderFactory.SupportedExtensions)` ile doldurulur; ilk seçenek "All" tüm uzantıları kapsar. Seçili öğe doğrudan `DocumentFolderService.GetDocuments()` metoduna verilir.
+- Doküman listesinde her satırın `Tag` özelliği ilgili `DocumentInfo` nesnesini tutar.
+- Boş klasör ve klasör erişim hataları liste alanındaki `lblEmptyFolder` etiketinde gösterilir (MessageBox kullanılmaz); erişim hataları ERROR olarak loglanır.
+- MainForm yerleşimi `Dock` ile yapılır (pnlHeader → pnlToolbar → splitMain). Sol panel doküman listesi, sağ panel analiz sonuçları içindir.
 
 ## Analiz kuralları
 
@@ -148,7 +153,7 @@ WinForms projesi:
 - [x] Adım 2: `XlsxFileReader` Core'a taşınması ve testleri
 - [x] Adım 3: Authentication Core'a, LoginForm WinForms'a taşınması
 - [x] Adım 4: Eski .NET Framework projesinin kaldırılması
-- [ ] Adım 5: Dosya türü seçimi ve doküman listesi
+- [x] Adım 5: Dosya türü seçimi ve doküman listesi
 - [ ] Adım 6: Async analiz, ilerleme ve sonuç tabloları
 - [ ] Adım 7: Gözat ve sürükle-bırak
 - [ ] Adım 8: SaveFileDialog ile export
