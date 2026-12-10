@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using FileAnalyzer.Core.Exceptions;
+﻿using FileAnalyzer.Core.Exceptions;
 
 namespace FileAnalyzer.Core.Readers
 {
@@ -20,19 +16,20 @@ namespace FileAnalyzer.Core.Readers
         public IEnumerable<string> SupportedExtensions =>
             _readers.Select(reader => reader.SupportedExtension);
 
+        public bool IsSupported(string filePath) => FindReader(filePath) != null;
+
         public IFileReader GetReader(string filePath)
+        {
+            return FindReader(filePath)
+                ?? throw new UnsupportedFileTypeException(Path.GetExtension(filePath));
+        }
+
+        private IFileReader? FindReader(string filePath)
         {
             string extension = Path.GetExtension(filePath);
 
-            IFileReader? reader = _readers.FirstOrDefault(r =>
-                string.Equals(r.SupportedExtension, extension, StringComparison.OrdinalIgnoreCase));
-
-            if (reader == null)
-            {
-                throw new UnsupportedFileTypeException(extension);
-            }
-
-            return reader;
+            return _readers.FirstOrDefault(reader =>
+                string.Equals(reader.SupportedExtension, extension, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

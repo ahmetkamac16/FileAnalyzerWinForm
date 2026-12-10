@@ -47,4 +47,16 @@ public class FileReaderFactoryTests
 
         Assert.Equal(new[] { ".docx", ".pdf", ".txt" }, factory.SupportedExtensions);
     }
+
+    [Theory]
+    [InlineData("report.txt", true)]
+    [InlineData("REPORT.PDF", true)]
+    [InlineData(@"C:\Docs\budget.xlsx", true)]
+    [InlineData("photo.png", false)]
+    [InlineData("archive.docx.zip", false)]
+    [InlineData("README", false)]
+    public void IsSupported_ReturnsWhetherAReaderExists(string filePath, bool expected)
+    {
+        Assert.Equal(expected, _factory.IsSupported(filePath));
+    }
 }
