@@ -11,5 +11,12 @@ namespace FileAnalyzer.WinForms.Views
             InitializeComponent();
             _logger = logger;
         }
+
+        public bool LogoutRequested { get; private set; }
+        private void btnLogout_Click(object sender, EventArgs e)
+        {
+            LogoutRequested = true;
+            Close();
+        }
     }
 }

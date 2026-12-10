@@ -78,6 +78,9 @@ Kökteki `FileAnalyzerWinForm.csproj` ve ilgili klasörler eski .NET Framework 4
 - `FileAnalyzerOptions` Core'dadır ama ayar okuma ve `DocumentFolderService` kaydı uygulama projesinin (`Program.cs`) işidir; Core, Configuration paketlerine bağımlı değildir.
 - Analiz sonuçları `IResultExporter` ile dışa aktarılır. Yeni bir format için yalnızca yeni bir exporter sınıfı yazılır. Konsolda çıktı klasörü `FileAnalyzer:ExportFolder` ayarından gelir; WinForms'ta kullanıcı SaveFileDialog ile konum ve format seçer.
 - Toplu analiz `BatchAnalysisService` ile yapılır; bilinen hatalar dosyayı atlatır, işlem durmaz.
+- Kimlik doğrulama (`AuthService`, `PasswordHasher`, `IUserRepository`, `TxtUserRepository`) Core'dadır. `AuthService` log yazmaz; doğrulama ve iş kuralı hatalarını `AuthResult.Fail` olarak döndürür, depolama hataları `UserStoreException` olarak fırlatılır.
+- Şifreler PBKDF2-HMAC-SHA256 ile saklanır (600 000 iterasyon, 16 byte salt, 32 byte hash). `users.txt` satır formatı: `username|iterations|salt|hash`. Bu format ve parametreler eski kayıtlarla uyumluluk için değiştirilmez.
+- "Kullanıcı bulunamadı" ve "şifre yanlış" durumları aynı mesajı döndürür (kullanıcı adı ifşası önlenir).
 
 ### ConsoleApp
 
@@ -91,6 +94,9 @@ Kökteki `FileAnalyzerWinForm.csproj` ve ilgili klasörler eski .NET Framework 4
 - Core senkrondur; uzun işlemler formda `await Task.Run(...)` ile arka plana alınır, ilerleme `IProgress<T>` ile bildirilir. Arayüz işlem sırasında donmaz.
 - Olay metotları (`async void`) ince tutulur ve `async Task` metotları çağırır; try/catch bu metotlarda, arayüz sınırında yapılır.
 - Form dosyaları `Views/` altındadır; namespace `FileAnalyzer.WinForms.Views`.
+- Uygulama akışını `Program.cs` yönetir: her oturum ayrı bir DI scope'unda çalışır (LoginForm → MainForm). Logout, MainForm'daki `LogoutRequested` özelliğiyle bildirilir ve yeni bir LoginForm açılır. Formlar birbirini oluşturmaz.
+- Auth servisleri ve kullanıcı dosyası yolu (`Users/users.txt`) WinForms `Program.cs`'te kaydedilir; ConsoleApp kimlik doğrulama kullanmaz.
+- Olay metotlarında `sender` parametresi `object?` olarak yazılır.
 
 ## Analiz kuralları
 
@@ -142,7 +148,7 @@ WinForms projesi:
 - [x] Adım 0: Console projesinin geçmişiyle birlikte repoya alınması
 - [x] Adım 1: WinForms projesi iskeleti (host, options, Serilog, global hata yakalayıcılar, boş MainForm)
 - [x] Adım 2: `XlsxFileReader` Core'a taşınması ve testleri
-- [ ] Adım 3: Authentication Core'a, LoginForm WinForms'a taşınması
+- [x] Adım 3: Authentication Core'a, LoginForm WinForms'a taşınması
 - [ ] Adım 4: Eski .NET Framework projesinin kaldırılması
 - [ ] Adım 5: Dosya türü seçimi ve doküman listesi
 - [ ] Adım 6: Async analiz, ilerleme ve sonuç tabloları
