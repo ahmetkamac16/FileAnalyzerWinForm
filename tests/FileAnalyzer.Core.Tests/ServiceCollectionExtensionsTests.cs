@@ -17,7 +17,7 @@ public class ServiceCollectionExtensionsTests
     {
         var factory = _provider.GetRequiredService<FileReaderFactory>();
 
-        Assert.Equal(new[] { ".docx", ".pdf", ".txt" }, factory.SupportedExtensions);
+        Assert.Equal(new[] { ".docx", ".pdf", ".txt", ".xlsx" }, factory.SupportedExtensions);
     }
 
     [Fact]
