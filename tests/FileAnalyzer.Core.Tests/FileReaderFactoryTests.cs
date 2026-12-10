@@ -9,7 +9,8 @@ public class FileReaderFactoryTests
     {
         new TxtFileReader(),
         new DocxFileReader(),
-        new PdfFileReader()
+        new PdfFileReader(),
+        new XlsxFileReader()
     });
 
     [Theory]
@@ -17,6 +18,8 @@ public class FileReaderFactoryTests
     [InlineData("REPORT.TXT", typeof(TxtFileReader))]
     [InlineData("letter.docx", typeof(DocxFileReader))]
     [InlineData("invoice.PDF", typeof(PdfFileReader))]
+    [InlineData("budget.xlsx", typeof(XlsxFileReader))]
+
     public void GetReader_SupportedExtension_ReturnsMatchingReader(string filePath, Type expectedReaderType)
     {
         IFileReader reader = _factory.GetReader(filePath);

@@ -48,7 +48,7 @@ Bu dosya, bu repoda çalışan AI kodlama asistanları için kuralları ve proje
 
 ## Tanım
 
-FileAnalyzer, yapılandırılmış bir doküman klasöründeki metin tabanlı dosyaları (`.txt`, `.docx`, `.pdf`) analiz edip kelime ve noktalama istatistiklerini raporlayan bir .NET 10 uygulamasıdır. İş mantığı `FileAnalyzer.Core` class library'sindedir ve iki arayüz tarafından kullanılır: bir konsol uygulaması ve bir Windows Forms uygulaması. Core ileride MailWorker Service projesinde de aynen kullanılacaktır.
+FileAnalyzer, yapılandırılmış bir doküman klasöründeki metin tabanlı dosyaları (`.txt`, `.docx`, `.pdf`, `.xlsx`) analiz edip kelime ve noktalama istatistiklerini raporlayan bir .NET 10 uygulamasıdır. İş mantığı `FileAnalyzer.Core` class library'sindedir ve iki arayüz tarafından kullanılır: bir konsol uygulaması ve bir Windows Forms uygulaması. Core ileride MailWorker Service projesinde de aynen kullanılacaktır.
 
 ## Solution yapısı
 
@@ -141,7 +141,7 @@ WinForms projesi:
 
 - [x] Adım 0: Console projesinin geçmişiyle birlikte repoya alınması
 - [x] Adım 1: WinForms projesi iskeleti (host, options, Serilog, global hata yakalayıcılar, boş MainForm)
-- [ ] Adım 2: `XlsxFileReader` Core'a taşınması ve testleri
+- [x] Adım 2: `XlsxFileReader` Core'a taşınması ve testleri
 - [ ] Adım 3: Authentication Core'a, LoginForm WinForms'a taşınması
 - [ ] Adım 4: Eski .NET Framework projesinin kaldırılması
 - [ ] Adım 5: Dosya türü seçimi ve doküman listesi

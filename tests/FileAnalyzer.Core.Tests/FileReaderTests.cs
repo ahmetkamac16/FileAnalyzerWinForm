@@ -5,6 +5,7 @@ using PdfDocumentBuilder = UglyToad.PdfPig.Writer.PdfDocumentBuilder;
 using PdfPageSize = UglyToad.PdfPig.Content.PageSize;
 using PdfPoint = UglyToad.PdfPig.Core.PdfPoint;
 using Standard14Font = UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font;
+using ClosedXML.Excel;
 
 namespace FileAnalyzer.Core.Tests;
 
@@ -80,5 +81,60 @@ public class FileReaderTests : IDisposable
         string text = new PdfFileReader().ReadText(path);
 
         Assert.Equal("Hello PDF world", text);
+    }
+
+    [Fact]
+    public void XlsxFileReader_ReadsTextCellsFromAllSheets()
+    {
+        string path = Path.Combine(_folder, "table.xlsx");
+        using (var workbook = new XLWorkbook())
+        {
+            IXLWorksheet first = workbook.AddWorksheet("First");
+            first.Cell("A1").Value = "Elma";
+            first.Cell("B1").Value = "Armut";
+
+            IXLWorksheet second = workbook.AddWorksheet("Second");
+            second.Cell("A1").Value = "Kiraz";
+
+            workbook.SaveAs(path);
+        }
+
+        string text = new XlsxFileReader().ReadText(path);
+
+        Assert.Equal($"Elma{Environment.NewLine}Armut{Environment.NewLine}Kiraz", text);
+    }
+
+    [Fact]
+    public void XlsxFileReader_IgnoresNumericAndBlankCells()
+    {
+        string path = Path.Combine(_folder, "mixed.xlsx");
+        using (var workbook = new XLWorkbook())
+        {
+            IXLWorksheet sheet = workbook.AddWorksheet("Sheet1");
+            sheet.Cell("A1").Value = "Toplam";
+            sheet.Cell("B1").Value = 42;
+            sheet.Cell("C1").Value = "   ";
+
+            workbook.SaveAs(path);
+        }
+
+        string text = new XlsxFileReader().ReadText(path);
+
+        Assert.Equal("Toplam", text);
+    }
+
+    [Fact]
+    public void XlsxFileReader_EmptyWorkbook_ReturnsEmptyText()
+    {
+        string path = Path.Combine(_folder, "empty.xlsx");
+        using (var workbook = new XLWorkbook())
+        {
+            workbook.AddWorksheet("Sheet1");
+            workbook.SaveAs(path);
+        }
+
+        string text = new XlsxFileReader().ReadText(path);
+
+        Assert.Equal(string.Empty, text);
     }
 }
