@@ -10,7 +10,7 @@ namespace FileAnalyzer.ConsoleApp.Logging
 
         public static ILogger CreateLogger(string baseDirectory)
         {
-            string logFilePath = Path.Combine(baseDirectory, "Logs", "log_.txt");
+            string logFilePath = Path.Combine(baseDirectory, "Logs", "log-.txt");
 
             return new LoggerConfiguration()
                 .MinimumLevel.Information()
