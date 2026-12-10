@@ -69,6 +69,7 @@ FileAnalyzer.slnx
 - Okuma, analiz ve gösterme ayrı sınıflardadır (`IFileReader` → `TextAnalyzer` / `PunctuationAnalyzer` → reporter / form).
 - Analiz sonuçları değişmez (`record`) tiplerdir; analizörler ortak bir nesneyi değiştirmez, sonuç döndürür.
 - Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır.
+- `DocumentAnalysisService.Analyze` opsiyonel bir `IProgress<AnalysisStage>` alır ve aşamaları (`Reading`, `AnalyzingWords`, `AnalyzingPunctuation`, `Completed`) bildirir. Parametre verilmezse davranış değişmez.
 - Ayarlar `appsettings.json` dosyasından `Microsoft.Extensions.Configuration` ve Options pattern ile okunur.
 - Core servisleri `AddFileAnalyzerCore()` ile DI'a kaydedilir; `IFileReader` ve `IResultExporter` uygulayan sınıflar assembly taramasıyla otomatik bulunur. Desteklenen uzantılar alfabetik sıralanır.
 - Hata tipleri `FileAnalyzerException` sınıfından türer; arayüz bilinen hataları bu temel sınıfla yakalar.
@@ -100,6 +101,11 @@ FileAnalyzer.slnx
 - Doküman listesinde her satırın `Tag` özelliği ilgili `DocumentInfo` nesnesini tutar.
 - Boş klasör ve klasör erişim hataları liste alanındaki `lblEmptyFolder` etiketinde gösterilir (MessageBox kullanılmaz); erişim hataları ERROR olarak loglanır.
 - MainForm yerleşimi `Dock` ile yapılır (pnlHeader → pnlToolbar → splitMain). Sol panel doküman listesi, sağ panel analiz sonuçları içindir.
+- Analiz `await Task.Run(() => _analysisService.Analyze(path, progress))` ile yapılır. İlerleme için `Progress<AnalysisStage>` UI thread'inde oluşturulur; böylece raporlar `Invoke` gerekmeden UI thread'ine gelir.
+- İşlem sırasında `SetBusy(true)` ile kontroller kilitlenir. `_isBusy` bayrağı ikinci bir analizi engeller ve analiz sürerken form kapatılamaz.
+- Analiz hataları tipine göre yakalanır: `DocumentNotFoundException`, `EmptyDocumentException` ve `UnsupportedFileTypeException` WARN, `FileReadException` ERROR olarak loglanır. Beklenmeyen hatalar global `Application.ThreadException` yakalayıcısına bırakılır.
+- Sonuç tabloları `DataSource` ile doldurulur; sıralama Core'dan geldiği gibi kullanılır.
+- Designer: Docking sırası `Controls.Add` sırasıyla belirlenir (ilk eklenen en önde). Formun fontu punto cinsindendir (`GraphicsUnit.Point`, `AutoScaleDimensions = 7F, 17F`). Kontroller dolu bir kaba eklenecekse önce hedef kap seçilip Toolbox'taki kontrole çift tıklanır.
 
 ## Analiz kuralları
 
@@ -154,7 +160,7 @@ WinForms projesi:
 - [x] Adım 3: Authentication Core'a, LoginForm WinForms'a taşınması
 - [x] Adım 4: Eski .NET Framework projesinin kaldırılması
 - [x] Adım 5: Dosya türü seçimi ve doküman listesi
-- [ ] Adım 6: Async analiz, ilerleme ve sonuç tabloları
+- [x] Adım 6: Async analiz, ilerleme ve sonuç tabloları
 - [ ] Adım 7: Gözat ve sürükle-bırak
 - [ ] Adım 8: SaveFileDialog ile export
 - [ ] Adım 9: Bonuslar (log temizliği, Excel export, FileSystemWatcher, ayarlar ekranı, çoklu seçim)
