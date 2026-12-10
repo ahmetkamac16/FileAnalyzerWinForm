@@ -11,19 +11,22 @@ Bu dosya, bu repoda çalışan AI kodlama asistanları için kuralları ve proje
 
 ## Çalışma şekli
 
-- Kodu geliştirici yazar ve commit'ler. Asistan her adımı, ne yapılacağını ve nedenini açıklayarak yönlendirir.
+- Kodu geliştirici yazar. Asistan her adımı, ne yapılacağını ve nedenini açıklayarak yönlendirir.
 - Geliştirici yazılan her satırı açıklayabilmelidir. Bu yüzden akıllıca değil, anlaşılır kod tercih et ve açık olmayan kararları gerekçesiyle anlat.
-- İşi küçük, her biri derlenebilir ve test edilebilir adımlara böl.
+- İşi küçük, her biri derlenebilir ve test edilebilir adımlara böl. Bir adım tamamlanıp geliştirici onaylamadan sonrakine geçme.
+- Proje, klasör ve dosya oluşturma, referans ve NuGet paketi ekleme Visual Studio arayüzünden yapılır. Talimatları VS arayüzüne göre ver (örn. "projeye sağ tık → Add → New Folder"). Terminal yalnızca git komutları için kullanılır.
 
 ## Git
 
-- Commit, push, merge yapmadan veya branch değiştirmeden önce onayımı iste.
+- Commit, push, merge ve branch işlemlerini geliştirici manuel yapar. Asistan komutları ve commit mesajlarını önerir, kendisi çalıştırmaz.
+- Yeni branch `git checkout -b <branch>` ile açılır.
 - `git status` ve `git diff` gibi yalnızca okuma yapan komutlara izin var.
 
 ## Gizli bilgiler
 
 - Şifre, API anahtarı, erişim token'ı veya kimlik bilgisi içeren connection string'leri asla kaynak koda, yorum satırlarına, loglara veya yanıtlara yazma. Örnek, hatırlatma veya "geçici" not amacıyla bile yorum satırında gerçek değer bırakma.
 - `.env`, `appsettings` dosyaları veya diğer yapılandırmalardaki gizli değerleri gösterme. Örnek gösterirken yer tutucu (placeholder) kullan.
+- Kullanıcı şifreleri ve hash'leri loglanmaz. `Users/` klasörü repoya gönderilmez.
 
 ## Kod standartları
 
@@ -38,14 +41,14 @@ Bu dosya, bu repoda çalışan AI kodlama asistanları için kuralları ve proje
 
 ## Test ve doğrulama
 
-- Kod değişikliğinden sonra, mevcutsa ilgili build ve testleri çalıştır ve gözlemlenen sonucu bildir.
+- Kod değişikliğinden sonra, mevcutsa ilgili build ve testleri çalıştır ve gözlemlenen sonucu bildir. Asistan çalıştıramıyorsa geliştiriciden çıktıyı iste.
 - Sadece bir hatayı ortadan kaldırmak için testi değiştirme. Nedenini araştır ve istenen bir davranış değişikliğine bağlı test değişikliklerini açıkla.
 
 # Proje
 
 ## Tanım
 
-FileAnalyzer, yapılandırılmış bir doküman klasöründeki `.txt`, `.docx` ve `.pdf` dosyalarını analiz edip kelime ve noktalama istatistiklerini raporlayan bir .NET 10 konsol uygulamasıdır. İş mantığı ayrı bir class library'dedir; sonraki WinForms ve MailWorker Service projelerinde aynen kullanılacaktır.
+FileAnalyzer, yapılandırılmış bir doküman klasöründeki metin tabanlı dosyaları (`.txt`, `.docx`, `.pdf`) analiz edip kelime ve noktalama istatistiklerini raporlayan bir .NET 10 uygulamasıdır. İş mantığı `FileAnalyzer.Core` class library'sindedir ve iki arayüz tarafından kullanılır: bir konsol uygulaması ve bir Windows Forms uygulaması. Core ileride MailWorker Service projesinde de aynen kullanılacaktır.
 
 ## Solution yapısı
 
@@ -53,26 +56,41 @@ FileAnalyzer, yapılandırılmış bir doküman klasöründeki `.txt`, `.docx` v
 FileAnalyzer.slnx
 ├── src/FileAnalyzer.Core/          Class library (net10.0): okuyucular, analiz, modeller, exception'lar, servisler
 ├── src/FileAnalyzer.ConsoleApp/    Konsol arayüzü: giriş noktası, menüler, konsol raporlama, logging kurulumu
+├── src/FileAnalyzer.WinForms/      WinForms arayüzü (net10.0-windows): Program.cs (host), Logging/, Views/
 ├── tests/FileAnalyzer.Core.Tests/  Core için xUnit testleri
 └── Directory.Build.props           Ortak ayarlar (LangVersion, ImplicitUsings, Nullable)
 ```
 
+Kökteki `FileAnalyzerWinForm.csproj` ve ilgili klasörler eski .NET Framework 4.8 projesidir; formlar taşınınca silinecektir. Yeni kod oraya yazılmaz.
+
 ## Mimari kurallar
 
-- **Core hiçbir arayüze bağımlı olamaz.** `Console`, WinForms veya ConsoleApp referansı içermez. Core veri döndürür ve anlamlı exception'lar fırlatır; nasıl gösterileceğine arayüz karar verir.
-- Bağımlılık yönü: `ConsoleApp → Core`, `Tests → Core`. Ters yön yasaktır.
-- **Yeni dosya türü** (örn. `.csv`, `.xlsx`) eklemek yalnızca yeni bir `IFileReader` sınıfı yazmayı gerektirmelidir. Desteklenen uzantılar ve uzantı menüsü kayıtlı okuyuculardan üretilir, elle yazılmaz.
-- Okuma, analiz ve ekrana yazdırma ayrı sınıflardadır (`IFileReader` → `TextAnalyzer` / `PunctuationAnalyzer` → reporter).
+- **Core hiçbir arayüze bağımlı olamaz.** `Console`, WinForms, ConsoleApp veya WinForms projesi referansı içermez. Core veri döndürür ve anlamlı exception'lar fırlatır; nasıl gösterileceğine arayüz karar verir.
+- Bağımlılık yönü: `ConsoleApp → Core`, `WinForms → Core`, `Tests → Core`. Ters yön ve arayüzler arası referans yasaktır.
+- **Yeni dosya türü** (örn. `.csv`, `.xlsx`) eklemek yalnızca yeni bir `IFileReader` sınıfı yazmayı gerektirmelidir. Desteklenen uzantılar, uzantı menüsü, ComboBox, OpenFileDialog filtresi ve sürükle-bırak kontrolü kayıtlı okuyuculardan üretilir, elle yazılmaz.
+- Okuma, analiz ve gösterme ayrı sınıflardadır (`IFileReader` → `TextAnalyzer` / `PunctuationAnalyzer` → reporter / form).
 - Analiz sonuçları değişmez (`record`) tiplerdir; analizörler ortak bir nesneyi değiştirmez, sonuç döndürür.
 - Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır.
 - Ayarlar `appsettings.json` dosyasından `Microsoft.Extensions.Configuration` ve Options pattern ile okunur.
-- Core servisleri `AddFileAnalyzerCore()` ile DI'a kaydedilir; `IFileReader` uygulayan sınıflar assembly taramasıyla otomatik bulunur. Desteklenen uzantılar alfabetik sıralanır.
+- Core servisleri `AddFileAnalyzerCore()` ile DI'a kaydedilir; `IFileReader` ve `IResultExporter` uygulayan sınıflar assembly taramasıyla otomatik bulunur. Desteklenen uzantılar alfabetik sıralanır.
 - Hata tipleri `FileAnalyzerException` sınıfından türer; arayüz bilinen hataları bu temel sınıfla yakalar.
-- Loglama .NET'in `ILogger<T>` arayüzüyle yapılır; Serilog dosyaya yazar (`Logs/log_yyyyMMdd.txt`, format `[yyyy-MM-dd HH:mm:ss] LEVEL - mesaj`). Log mesajlarında string interpolation değil, mesaj şablonu (`{Property}`) kullanılır.
+- Loglama .NET'in `ILogger<T>` arayüzüyle yapılır; Serilog dosyaya yazar (`Logs/log-yyyyMMdd.txt`, format `[yyyy-MM-dd HH:mm:ss] LEVEL - mesaj`). Log mesajlarında string interpolation değil, mesaj şablonu (`{Property}`) kullanılır. Serilog kurulumu (`LoggingSetup`, `LevelNameEnricher`) her uygulama projesinde ayrı tutulur; Core Serilog'a bağımlı değildir.
 - `FileAnalyzerOptions` Core'dadır ama ayar okuma ve `DocumentFolderService` kaydı uygulama projesinin (`Program.cs`) işidir; Core, Configuration paketlerine bağımlı değildir.
+- Analiz sonuçları `IResultExporter` ile dışa aktarılır. Yeni bir format için yalnızca yeni bir exporter sınıfı yazılır. Konsolda çıktı klasörü `FileAnalyzer:ExportFolder` ayarından gelir; WinForms'ta kullanıcı SaveFileDialog ile konum ve format seçer.
+- Toplu analiz `BatchAnalysisService` ile yapılır; bilinen hatalar dosyayı atlatır, işlem durmaz.
+
+### ConsoleApp
+
 - `Program.cs` yalnızca host'u kurar; konsol akışını (menü döngüsü) `FileAnalyzerApp` yönetir. Menü bileşenleri `ConsoleApp/UI` altındadır ve geçersiz girişte tekrar sorar.
-- Analiz sonuçları `IResultExporter` ile dışa aktarılır. Exporter'lar da okuyucular gibi assembly taramasıyla otomatik kaydedilir; dışa aktarma menüsü kayıtlı exporter'lardan üretilir. Yeni bir format için yalnızca yeni bir exporter sınıfı yazılır. Çıktı klasörü `FileAnalyzer:ExportFolder` ayarından gelir. (Şu an JSON ve CSV.)
-- Toplu analiz `BatchAnalysisService` ile yapılır; `DocumentAnalysisService` her dosya için tekrar kullanılır. Bilinen hatalar (`FileAnalyzerException`) dosyayı atlatır, işlem durmaz; atlanan dosyalar sonuçta ve logda (WARN) yer alır.
+
+### WinForms
+
+- **Form sınıflarında dosya okuma veya analiz mantığı yoktur.** Formlar yalnızca Core servislerini çağırır ve sonucu gösterir.
+- `Program.cs` composition root'tur: Serilog'u kurar, host'u (config, DI, logging) oluşturur, global hata yakalayıcıları bağlar, doküman klasörünü hazırlar ve formu DI'dan alarak açar. Host çalıştırılmaz (`host.Run()` yok); yalnızca altyapı için kullanılır.
+- Formlar bağımlılıklarını constructor'dan alır, `new` ile oluşturmaz. Formlar DI'a `Transient` kaydedilir.
+- Core senkrondur; uzun işlemler formda `await Task.Run(...)` ile arka plana alınır, ilerleme `IProgress<T>` ile bildirilir. Arayüz işlem sırasında donmaz.
+- Olay metotları (`async void`) ince tutulur ve `async Task` metotları çağırır; try/catch bu metotlarda, arayüz sınırında yapılır.
+- Form dosyaları `Views/` altındadır; namespace `FileAnalyzer.WinForms.Views`.
 
 ## Analiz kuralları
 
@@ -83,38 +101,52 @@ FileAnalyzer.slnx
 - "Tekrar eden kelime", sayısı birden büyük olan kelimedir.
 - Noktalama işareti, `char.IsPunctuation` için true dönen her karakterdir.
 
+## Hata yönetimi
+
+- Hatalar uygulamayı çökertmez: arayüz sınırında yakalanır, anlaşılır mesaj gösterilir, loglanır.
+- Bilinen hatalar `FileAnalyzerException` türleriyle ayrı ayrı yakalanır. Core'da `catch (Exception)` kullanılmaz.
+- ConsoleApp: menü döngüsünde beklenmeyen hatalar için tek bir son çare `catch (Exception)` vardır; hata loglanır ve menüye dönülür.
+- WinForms: son çare olarak `Main` içinde `catch (Exception)`, ayrıca `Application.ThreadException` (ERROR, uygulama devam eder) ve `AppDomain.UnhandledException` (FATAL) yakalayıcıları vardır. Geçersiz ayar (`OptionsValidationException`) mesajla bildirilir ve uygulama kapanır.
+- Teknik detay (inner exception dahil) kullanıcıya gösterilmez, log dosyasına yazılır.
+
 ## Kod kuralları
 
-- Klasöre uyan block-scoped namespace: `FileAnalyzer.Core.<Klasör>`, `FileAnalyzer.ConsoleApp.<Klasör>`.
-- Private alanlar `_camelCase`, static readonly alanlar `PascalCase`.
+- Klasöre uyan block-scoped namespace: `FileAnalyzer.Core.<Klasör>`, `FileAnalyzer.ConsoleApp.<Klasör>`, `FileAnalyzer.WinForms.<Klasör>`.
+- Private alanlar `_camelCase`, static readonly alanlar `PascalCase`. WinForms kontrolleri tür önekiyle adlandırılır (`btnAnalyze`, `cmbFileType`, `lvDocuments`, `dgvPunctuation`, `lblStatus`).
 - Tek sorumluluklu küçük sınıflar; `Program.cs` ince tutulur.
-- Hatalar uygulamayı çökertmez: arayüz sınırında yakalanır, anlaşılır mesaj gösterilir, loglanır, menüye dönülür.
-- Bilinen hatalar `FileAnalyzerException` türleriyle ayrı ayrı yakalanır; menü döngüsünde beklenmeyen hatalar için tek bir son çare `catch (Exception)` vardır, hata loglanır ve menüye dönülür. Core'da `catch (Exception)` kullanılmaz.
-- Nullable reference types açıktır. Null olabilecek değerler `?` ile işaretlenir; uyarılar `!` ile susturulmaz, gerçek bir null kontrolü yapılır.
+- Nullable reference types açıktır. Null olabilecek değerler `?` ile işaretlenir; uyarılar `!` ile susturulmaz, gerçek bir null kontrolü yapılır. Designer'ın ürettiği alanlarda da tip doğru yazılır (örn. `IContainer? components`).
 
 ## Build, çalıştırma, test
 
 ```bash
 dotnet build FileAnalyzer.slnx
 dotnet run --project src/FileAnalyzer.ConsoleApp
+dotnet run --project src/FileAnalyzer.WinForms
 dotnet test FileAnalyzer.slnx
 ```
 
-Her davranış değişikliğinden sonra testler yeşil kalmalıdır; Core'daki değişiklikler için test eklenir veya güncellenir.
+Her davranış değişikliğinden sonra testler yeşil kalmalıdır; Core'daki değişiklikler için test eklenir veya güncellenir. WinForms arayüzü Windows'ta elle test edilir.
 
 ## Git düzeni
 
 - `main` her zaman çalışır durumdadır. Her adım kısa ömürlü bir `feature/<konu>` branch'inde yapılır, pull request ile ("Create a merge commit") main'e birleştirilir ve branch silinir.
 - Küçük, anlamlı, İngilizce ve emir kipinde commit mesajları (örn. `Add DocumentFolderService`).
-- `bin/`, `obj/` ve `Logs/` asla commit'lenmez.
+- `bin/`, `obj/`, `Logs/` ve `Users/` asla commit'lenmez.
 
 ## Güncel durum
 
-- [x] Adım 1: Core / ConsoleApp / Tests ayrımı ve .NET 10 geçişi
-- [x] Adım 2: Core servisleri (değişmez sonuçlar, `DocumentAnalysisService`, `DocumentFolderService`, okuyucuların otomatik kaydı, nullable).
-- [x] Adım 3: `appsettings.json`, DI host, Serilog.
-- [x] Adım 4: Konsol menüleri (`OpenFileDialog` kaldırıldı, `net10.0` hedefleniyor).
-- [x] Adım 5: Hata senaryoları (erişilemeyen klasör, boş / bozuk / silinmiş dosya).
-- [x] Adım 6: Analiz kuralları, factory ve okuyucular için unit testler (Adım 7 ile birlikte toplam 60 test).
-- [x] Adım 7: Opsiyoneller: bağlaçlar config'den, JSON/CSV dışa aktarma, toplu özet.
-- [x] Adım 8: README güncellemesi, örnek çıktı.
+Console projesi (tamamlandı): Core / ConsoleApp / Tests ayrımı, .NET 10, Core servisleri, appsettings + DI + Serilog, menüler, hata senaryoları, 60 unit test, JSON/CSV export, toplu özet, README.
+
+WinForms projesi:
+
+- [x] Adım 0: Console projesinin geçmişiyle birlikte repoya alınması
+- [x] Adım 1: WinForms projesi iskeleti (host, options, Serilog, global hata yakalayıcılar, boş MainForm)
+- [ ] Adım 2: `XlsxFileReader` Core'a taşınması ve testleri
+- [ ] Adım 3: Authentication Core'a, LoginForm WinForms'a taşınması
+- [ ] Adım 4: Eski .NET Framework projesinin kaldırılması
+- [ ] Adım 5: Dosya türü seçimi ve doküman listesi
+- [ ] Adım 6: Async analiz, ilerleme ve sonuç tabloları
+- [ ] Adım 7: Gözat ve sürükle-bırak
+- [ ] Adım 8: SaveFileDialog ile export
+- [ ] Adım 9: Bonuslar (log temizliği, Excel export, FileSystemWatcher, ayarlar ekranı, çoklu seçim)
+- [ ] Adım 10: README, ekran görüntüleri, teslim

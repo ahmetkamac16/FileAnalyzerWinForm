@@ -1,0 +1,126 @@
+using FileAnalyzer.Core.Analysis;
+using FileAnalyzer.Core.DependencyInjection;
+using FileAnalyzer.Core.Documents;
+using FileAnalyzer.Core.Exceptions;
+using FileAnalyzer.Core.Options;
+using FileAnalyzer.WinForms.Logging;
+using FileAnalyzer.WinForms.Views;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Serilog;
+
+namespace FileAnalyzer.WinForms
+{
+    internal class Program
+    {
+        [STAThread]
+        static void Main(string[] args)
+        {
+            ApplicationConfiguration.Initialize();
+            Log.Logger = LoggingSetup.CreateLogger(AppContext.BaseDirectory);
+
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (_, e) => HandleUiThreadException(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => HandleFatalException(e.ExceptionObject as Exception);
+
+            try
+            {
+                using IHost host = BuildHost(args);
+                var logger = host.Services.GetRequiredService<ILogger<Program>>();
+
+                logger.LogInformation("Application started.");
+                PrepareDocumentsFolder(host.Services, logger);
+
+                Application.Run(host.Services.GetRequiredService<MainForm>());
+                logger.LogInformation("Application finished.");
+            }
+            catch (OptionsValidationException ex)
+            {
+                Log.Fatal(ex, "Invalid configuration.");
+                ShowError($"The application settings are invalid:\n{ex.Message}\n\nPlease check appsettings.json.",
+                    "Configuration Error");
+            }
+            catch (Exception ex)
+            {
+                Log.Fatal(ex, "Application failed to start.");
+                ShowError("The application could not be started. Details were written to the log file.",
+                    "Startup Error");
+            }
+            finally
+            {
+                Log.CloseAndFlush();
+            }
+        }
+
+        private static IHost BuildHost(string[] args)
+        {
+            HostApplicationBuilder builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+            {
+                Args = args,
+                ContentRootPath = AppContext.BaseDirectory
+            });
+
+            builder.Logging.ClearProviders();
+            builder.Services.AddSerilog();
+            builder.Services.AddFileAnalyzerCore();
+
+            builder.Services.AddOptions<FileAnalyzerOptions>()
+                .Bind(builder.Configuration.GetSection(FileAnalyzerOptions.SectionName))
+                .Validate(options => !string.IsNullOrWhiteSpace(options.DocumentsFolder),
+                    $"'{FileAnalyzerOptions.SectionName}:DocumentsFolder' must be set in appsettings.json.")
+                .Validate(options => !string.IsNullOrWhiteSpace(options.ExportFolder),
+                    $"'{FileAnalyzerOptions.SectionName}:ExportFolder' must be set in appsettings.json.");
+
+            builder.Services.Replace(ServiceDescriptor.Singleton(services =>
+            {
+                FileAnalyzerOptions options = services.GetRequiredService<IOptions<FileAnalyzerOptions>>().Value;
+                IEnumerable<string> stopWords = options.StopWords.Count > 0 ? options.StopWords : StopWords.Default;
+                return new TextAnalyzer(stopWords);
+            }));
+
+            builder.Services.AddSingleton(services =>
+                new DocumentFolderService(services.GetRequiredService<IOptions<FileAnalyzerOptions>>().Value.DocumentsFolder));
+
+            builder.Services.AddTransient<MainForm>();
+
+            return builder.Build();
+        }
+
+        private static void PrepareDocumentsFolder(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger)
+        {
+            var folderService = services.GetRequiredService<DocumentFolderService>();
+
+            try
+            {
+                if (folderService.EnsureFolderExists())
+                {
+                    logger.LogInformation("Documents folder created: {FolderPath}", folderService.FolderPath);
+                }
+            }
+            catch (DocumentFolderAccessException ex)
+            {
+                logger.LogError(ex, "Documents folder could not be prepared: {FolderPath}", ex.FolderPath);
+                ShowError($"The documents folder could not be accessed:\n{ex.FolderPath}\n\n" +
+                          "You can still analyze files with Browse or drag and drop.", "Documents Folder");
+            }
+        }
+
+        private static void HandleUiThreadException(Exception exception)
+        {
+            Log.Error(exception, "Unexpected error on the UI thread.");
+            ShowError("An unexpected error occurred. Details were written to the log file.", "Unexpected Error");
+        }
+
+        private static void HandleFatalException(Exception? exception)
+        {
+            Log.Fatal(exception, "Unhandled exception. The application will close.");
+            Log.CloseAndFlush();
+        }
+
+        private static void ShowError(string message, string caption) =>
+            MessageBox.Show(message, caption, MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
+}
