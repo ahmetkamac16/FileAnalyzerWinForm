@@ -66,6 +66,7 @@ FileAnalyzer.slnx
 - **Core hiçbir arayüze bağımlı olamaz.** `Console`, WinForms, ConsoleApp veya WinForms projesi referansı içermez. Core veri döndürür ve anlamlı exception'lar fırlatır; nasıl gösterileceğine arayüz karar verir.
 - Bağımlılık yönü: `ConsoleApp → Core`, `WinForms → Core`, `Tests → Core`. Ters yön ve arayüzler arası referans yasaktır.
 - **Yeni dosya türü** (örn. `.csv`, `.xlsx`) eklemek yalnızca yeni bir `IFileReader` sınıfı yazmayı gerektirmelidir. Desteklenen uzantılar, uzantı menüsü, ComboBox, OpenFileDialog filtresi ve sürükle-bırak kontrolü kayıtlı okuyuculardan üretilir, elle yazılmaz.
+- Bir dosyanın desteklenip desteklenmediği `FileReaderFactory.IsSupported` ile sorulur. Arayüzde uzantı karşılaştırması yapılmaz.
 - Okuma, analiz ve gösterme ayrı sınıflardadır (`IFileReader` → `TextAnalyzer` / `PunctuationAnalyzer` → reporter / form).
 - Analiz sonuçları değişmez (`record`) tiplerdir; analizörler ortak bir nesneyi değiştirmez, sonuç döndürür.
 - Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır.
@@ -106,6 +107,9 @@ FileAnalyzer.slnx
 - Analiz hataları tipine göre yakalanır: `DocumentNotFoundException`, `EmptyDocumentException` ve `UnsupportedFileTypeException` WARN, `FileReadException` ERROR olarak loglanır. Beklenmeyen hatalar global `Application.ThreadException` yakalayıcısına bırakılır.
 - Sonuç tabloları `DataSource` ile doldurulur; sıralama Core'dan geldiği gibi kullanılır.
 - Designer: Docking sırası `Controls.Add` sırasıyla belirlenir (ilk eklenen en önde). Formun fontu punto cinsindendir (`GraphicsUnit.Point`, `AutoScaleDimensions = 7F, 17F`). Kontroller dolu bir kaba eklenecekse önce hedef kap seçilip Toolbox'taki kontrole çift tıklanır.
+- Analiz edilecek dosya üç yoldan gelir (liste, Gözat, sürükle-bırak) ve hepsi `AnalyzeAsync(filePath)` metoduna gider. Dışarıdan gelen dosyalar (Gözat, sürükle-bırak) önce `AnalyzeExternalFileAsync` içinde `IsSupported` ile kontrol edilir; desteklenmeyen dosyada kullanıcıya desteklenen türler listelenir ve WARN loglanır.
+- OpenFileDialog filtresi `FileTypeOption.ToFileDialogFilter()` ile üretilir; dialog doküman klasöründe açılır.
+- Sürükle-bırak olayları üst kaba iletilmediği için `EnableFileDrop(this)` ile formdaki tüm kontrollere bağlanır. `DragDrop` içinde MessageBox gösterilmeden önce `await Task.Yield()` çağrılır; böylece Explorer donmaz.
 
 ## Analiz kuralları
 
@@ -161,7 +165,7 @@ WinForms projesi:
 - [x] Adım 4: Eski .NET Framework projesinin kaldırılması
 - [x] Adım 5: Dosya türü seçimi ve doküman listesi
 - [x] Adım 6: Async analiz, ilerleme ve sonuç tabloları
-- [ ] Adım 7: Gözat ve sürükle-bırak
+- [x] Adım 7: Gözat ve sürükle-bırak
 - [ ] Adım 8: SaveFileDialog ile export
 - [ ] Adım 9: Bonuslar (log temizliği, Excel export, FileSystemWatcher, ayarlar ekranı, çoklu seçim)
 - [ ] Adım 10: README, ekran görüntüleri, teslim
