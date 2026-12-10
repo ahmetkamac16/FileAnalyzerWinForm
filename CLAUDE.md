@@ -61,8 +61,6 @@ FileAnalyzer.slnx
 └── Directory.Build.props           Ortak ayarlar (LangVersion, ImplicitUsings, Nullable)
 ```
 
-Kökteki `FileAnalyzerWinForm.csproj` ve ilgili klasörler eski .NET Framework 4.8 projesidir; formlar taşınınca silinecektir. Yeni kod oraya yazılmaz.
-
 ## Mimari kurallar
 
 - **Core hiçbir arayüze bağımlı olamaz.** `Console`, WinForms, ConsoleApp veya WinForms projesi referansı içermez. Core veri döndürür ve anlamlı exception'lar fırlatır; nasıl gösterileceğine arayüz karar verir.
@@ -149,7 +147,7 @@ WinForms projesi:
 - [x] Adım 1: WinForms projesi iskeleti (host, options, Serilog, global hata yakalayıcılar, boş MainForm)
 - [x] Adım 2: `XlsxFileReader` Core'a taşınması ve testleri
 - [x] Adım 3: Authentication Core'a, LoginForm WinForms'a taşınması
-- [ ] Adım 4: Eski .NET Framework projesinin kaldırılması
+- [x] Adım 4: Eski .NET Framework projesinin kaldırılması
 - [ ] Adım 5: Dosya türü seçimi ve doküman listesi
 - [ ] Adım 6: Async analiz, ilerleme ve sonuç tabloları
 - [ ] Adım 7: Gözat ve sürükle-bırak
