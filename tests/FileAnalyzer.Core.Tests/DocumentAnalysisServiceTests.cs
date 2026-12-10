@@ -86,4 +86,38 @@ public class DocumentAnalysisServiceTests : IDisposable
 
         Assert.Equal(new WordFrequency("şehir", 2), result.Words.Frequencies[0]);
     }
+
+    [Fact]
+    public void Analyze_WithProgress_ReportsStagesInOrder()
+    {
+        string path = CreateFile("progress.txt", "Elma, armut!");
+        var progress = new RecordingProgress();
+
+        _service.Analyze(path, progress);
+
+        Assert.Equal(new[]
+        {
+        AnalysisStage.Reading,
+        AnalysisStage.AnalyzingWords,
+        AnalysisStage.AnalyzingPunctuation,
+        AnalysisStage.Completed
+    }, progress.Stages);
+    }
+
+    [Fact]
+    public void Analyze_EmptyFileWithProgress_StopsAfterReading()
+    {
+        string path = CreateFile("empty.txt", "   ");
+        var progress = new RecordingProgress();
+
+        Assert.Throws<EmptyDocumentException>(() => _service.Analyze(path, progress));
+        Assert.Equal(new[] { AnalysisStage.Reading }, progress.Stages);
+    }
+
+    private sealed class RecordingProgress : IProgress<AnalysisStage>
+    {
+        public List<AnalysisStage> Stages { get; } = new();
+
+        public void Report(AnalysisStage value) => Stages.Add(value);
+    }
 }

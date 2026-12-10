@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using FileAnalyzer.Core.Analysis;
 using FileAnalyzer.Core.Documents;
 using FileAnalyzer.Core.Exceptions;
 using FileAnalyzer.Core.Models;
@@ -11,16 +13,21 @@ namespace FileAnalyzer.WinForms.Views
     {
         private readonly FileReaderFactory _readerFactory;
         private readonly DocumentFolderService _folderService;
+        private readonly DocumentAnalysisService _analysisService;
         private readonly ILogger<MainForm> _logger;
+
+        private bool _isBusy;
 
         public MainForm(
             FileReaderFactory readerFactory,
             DocumentFolderService folderService,
+            DocumentAnalysisService analysisService,
             ILogger<MainForm> logger)
         {
             InitializeComponent();
             _readerFactory = readerFactory;
             _folderService = folderService;
+            _analysisService = analysisService;
             _logger = logger;
         }
 
@@ -38,11 +45,25 @@ namespace FileAnalyzer.WinForms.Views
             cmbFileType.SelectedIndex = 0;
         }
 
+        private void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
+        {
+            if (_isBusy)
+            {
+                e.Cancel = true;
+                MessageBox.Show("Please wait until the analysis is finished.", "Analysis in Progress",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
         private void cmbFileType_SelectedIndexChanged(object? sender, EventArgs e) => LoadDocuments();
 
         private void btnRefresh_Click(object? sender, EventArgs e) => LoadDocuments();
 
         private void lvDocuments_SelectedIndexChanged(object? sender, EventArgs e) => UpdateActionButtons();
+
+        private async void lvDocuments_ItemActivate(object? sender, EventArgs e) => await AnalyzeSelectedDocumentAsync();
+
+        private async void btnAnalyze_Click(object? sender, EventArgs e) => await AnalyzeSelectedDocumentAsync();
 
         private void btnLogout_Click(object? sender, EventArgs e)
         {
@@ -99,9 +120,117 @@ namespace FileAnalyzer.WinForms.Views
             lblEmptyFolder.Visible = message != null;
         }
 
+        private async Task AnalyzeSelectedDocumentAsync()
+        {
+            if (lvDocuments.SelectedItems.Count != 1 ||
+                lvDocuments.SelectedItems[0].Tag is not DocumentInfo document)
+            {
+                return;
+            }
+
+            await AnalyzeAsync(document.FullPath);
+        }
+
+        private async Task AnalyzeAsync(string filePath)
+        {
+            if (_isBusy)
+            {
+                return;
+            }
+
+            string fileName = Path.GetFileName(filePath);
+            string finalStatus = $"Analysis failed: {fileName}";
+            var progress = new Progress<AnalysisStage>(ShowProgress);
+            var stopwatch = Stopwatch.StartNew();
+
+            SetBusy(true);
+
+            try
+            {
+                AnalysisResult result = await Task.Run(() => _analysisService.Analyze(filePath, progress));
+
+                ShowResult(result);
+                finalStatus = $"Analysis completed: {fileName}";
+                _logger.LogInformation("File analyzed successfully: {FileName} ({ElapsedMilliseconds} ms)",
+                    fileName, stopwatch.ElapsedMilliseconds);
+            }
+            catch (DocumentNotFoundException ex)
+            {
+                _logger.LogWarning("File no longer exists: {FilePath}", ex.FilePath);
+                ShowWarning("The file no longer exists. The document list will be refreshed.");
+                LoadDocuments();
+            }
+            catch (EmptyDocumentException ex)
+            {
+                _logger.LogWarning("File contains no readable text: {FilePath}", ex.FilePath);
+                ShowWarning("The file is empty or contains no readable text.");
+            }
+            catch (UnsupportedFileTypeException ex)
+            {
+                _logger.LogWarning("Unsupported file type: {Extension}", ex.Extension);
+                ShowWarning($"Files with the '{ex.Extension}' extension are not supported.");
+            }
+            catch (FileReadException ex)
+            {
+                _logger.LogError(ex, "Failed to read {FileType} file: {FileName}",
+                    Path.GetExtension(filePath).TrimStart('.'), fileName);
+                ShowError("The file could not be read. Make sure it is a valid, unprotected document and try again.");
+            }
+            finally
+            {
+                SetBusy(false);
+                lblStatus.Text = finalStatus;
+            }
+        }
+
+        private void ShowProgress(AnalysisStage stage)
+        {
+            (int value, string text) = stage switch
+            {
+                AnalysisStage.Reading => (15, "Reading file..."),
+                AnalysisStage.AnalyzingWords => (50, "Analyzing words..."),
+                AnalysisStage.AnalyzingPunctuation => (85, "Analyzing punctuation..."),
+                _ => (100, "Finishing...")
+            };
+
+            progressAnalysis.Value = value;
+            lblStatus.Text = text;
+        }
+
+        private void ShowResult(AnalysisResult result)
+        {
+            lblFileName.Text = Path.GetFileName(result.FilePath);
+            lblTotalWords.Text = $"Total words: {result.Words.TotalWordCount:N0}";
+            lblDistinctWords.Text = $"Distinct words: {result.Words.DistinctWordCount:N0}";
+            lblTotalPunctuation.Text = $"Punctuation marks: {result.TotalPunctuationCount:N0}";
+
+            dgvRepeatedWords.DataSource = result.Words.RepeatedWords.ToList();
+            dgvPunctuation.DataSource = result.Punctuation
+                .Select(mark => new { Mark = mark.Mark.ToString(), mark.Count })
+                .ToList();
+        }
+
+        private void SetBusy(bool busy)
+        {
+            _isBusy = busy;
+            UseWaitCursor = busy;
+            progressAnalysis.Value = 0;
+            progressAnalysis.Visible = busy;
+            cmbFileType.Enabled = !busy;
+            btnRefresh.Enabled = !busy;
+            btnLogout.Enabled = !busy;
+            UpdateActionButtons();
+        }
+
         private void UpdateActionButtons()
         {
-            btnAnalyze.Enabled = lvDocuments.SelectedItems.Count == 1;
+            btnAnalyze.Enabled = !_isBusy && lvDocuments.SelectedItems.Count == 1;
         }
+
+        private static void ShowWarning(string message) =>
+            MessageBox.Show(message, "Analysis", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+        private static void ShowError(string message) =>
+            MessageBox.Show(message, "Analysis Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 }

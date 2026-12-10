@@ -1,7 +1,8 @@
-﻿using System.Text;
+﻿using DocumentFormat.OpenXml.Presentation;
 using FileAnalyzer.Core.Exceptions;
 using FileAnalyzer.Core.Models;
 using FileAnalyzer.Core.Readers;
+using System.Text;
 
 namespace FileAnalyzer.Core.Analysis
 {
@@ -21,7 +22,7 @@ namespace FileAnalyzer.Core.Analysis
             _punctuationAnalyzer = punctuationAnalyzer;
         }
 
-        public AnalysisResult Analyze(string filePath)
+        public AnalysisResult Analyze(string filePath, IProgress<AnalysisStage>? progress = null)
         {
             if (!File.Exists(filePath))
             {
@@ -29,6 +30,8 @@ namespace FileAnalyzer.Core.Analysis
             }
 
             IFileReader reader = _readerFactory.GetReader(filePath);
+
+            progress?.Report(AnalysisStage.Reading);
             string text = ReadText(reader, filePath);
 
             if (string.IsNullOrWhiteSpace(text))
@@ -36,9 +39,13 @@ namespace FileAnalyzer.Core.Analysis
                 throw new EmptyDocumentException(filePath);
             }
 
+            progress?.Report(AnalysisStage.AnalyzingWords);
             WordAnalysisResult words = _textAnalyzer.Analyze(text);
+
+            progress?.Report(AnalysisStage.AnalyzingPunctuation);
             IReadOnlyList<PunctuationCount> punctuation = _punctuationAnalyzer.Analyze(text);
 
+            progress?.Report(AnalysisStage.Completed);
             return new AnalysisResult(filePath, words, punctuation);
         }
 
