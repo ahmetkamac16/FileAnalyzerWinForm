@@ -1,4 +1,5 @@
 using FileAnalyzer.Core.Analysis;
+using FileAnalyzer.Core.Authentication;
 using FileAnalyzer.Core.DependencyInjection;
 using FileAnalyzer.Core.Documents;
 using FileAnalyzer.Core.Exceptions;
@@ -34,7 +35,7 @@ namespace FileAnalyzer.WinForms
                 logger.LogInformation("Application started.");
                 PrepareDocumentsFolder(host.Services, logger);
 
-                Application.Run(host.Services.GetRequiredService<MainForm>());
+                RunSessions(host.Services, logger);
                 logger.LogInformation("Application finished.");
             }
             catch (OptionsValidationException ex)
@@ -84,6 +85,12 @@ namespace FileAnalyzer.WinForms
             builder.Services.AddSingleton(services =>
                 new DocumentFolderService(services.GetRequiredService<IOptions<FileAnalyzerOptions>>().Value.DocumentsFolder));
 
+            builder.Services.AddSingleton<PasswordHasher>();
+            builder.Services.AddSingleton<IUserRepository>(_ =>
+                new TxtUserRepository(Path.Combine(AppContext.BaseDirectory, "Users", "users.txt")));
+            builder.Services.AddSingleton<AuthService>();
+
+            builder.Services.AddTransient<LoginForm>();
             builder.Services.AddTransient<MainForm>();
 
             return builder.Build();
@@ -105,6 +112,30 @@ namespace FileAnalyzer.WinForms
                 logger.LogError(ex, "Documents folder could not be prepared: {FolderPath}", ex.FolderPath);
                 ShowError($"The documents folder could not be accessed:\n{ex.FolderPath}\n\n" +
                           "You can still analyze files with Browse or drag and drop.", "Documents Folder");
+            }
+        }
+
+        private static void RunSessions(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger)
+        {
+            while (true)
+            {
+                using IServiceScope session = services.CreateScope();
+
+                var loginForm = session.ServiceProvider.GetRequiredService<LoginForm>();
+                if (loginForm.ShowDialog() != DialogResult.OK)
+                {
+                    return;
+                }
+
+                var mainForm = session.ServiceProvider.GetRequiredService<MainForm>();
+                mainForm.ShowDialog();
+
+                if (!mainForm.LogoutRequested)
+                {
+                    return;
+                }
+
+                logger.LogInformation("User signed out: {Username}", loginForm.SignedInUsername);
             }
         }
 

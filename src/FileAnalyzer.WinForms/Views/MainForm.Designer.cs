@@ -28,13 +28,26 @@ partial class MainForm
     /// </summary>
     private void InitializeComponent()
     {
+        btnLogout = new Button();
         SuspendLayout();
+        // 
+        // btnLogout
+        // 
+        btnLogout.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnLogout.Location = new Point(691, 25);
+        btnLogout.Name = "btnLogout";
+        btnLogout.Size = new Size(75, 23);
+        btnLogout.TabIndex = 0;
+        btnLogout.Text = "Logout";
+        btnLogout.UseVisualStyleBackColor = true;
+        btnLogout.Click += btnLogout_Click;
         // 
         // MainForm
         // 
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(800, 450);
+        Controls.Add(btnLogout);
         Name = "MainForm";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "File Analyzer";
@@ -42,4 +55,6 @@ partial class MainForm
     }
 
     #endregion
+
+    private Button btnLogout;
 }
