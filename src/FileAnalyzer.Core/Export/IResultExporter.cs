@@ -7,5 +7,6 @@ namespace FileAnalyzer.Core.Export
         string FormatName { get; }
         string FileExtension { get; }
         string Export(AnalysisResult result, string outputFolder);
+        void ExportToFile(AnalysisResult result, string filePath);
     }
 }

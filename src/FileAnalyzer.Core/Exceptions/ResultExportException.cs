@@ -2,12 +2,12 @@
 {
     public class ResultExportException : FileAnalyzerException
     {
-        public string OutputFolder { get; }
+        public string TargetPath { get; }
 
-        public ResultExportException(string outputFolder, Exception innerException)
-            : base($"The result could not be exported to: {outputFolder}", innerException)
+        public ResultExportException(string targetPath, Exception innerException)
+            : base($"The result could not be exported to: {targetPath}", innerException)
         {
-            OutputFolder = outputFolder;
+            TargetPath = targetPath;
         }
     }
 }

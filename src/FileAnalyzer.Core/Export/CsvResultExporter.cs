@@ -1,37 +1,19 @@
 ﻿using System.Text;
-using FileAnalyzer.Core.Exceptions;
 using FileAnalyzer.Core.Models;
 
 namespace FileAnalyzer.Core.Export
 {
-    public class CsvResultExporter : IResultExporter
+    public class CsvResultExporter : ResultExporterBase
     {
         private const char Separator = ',';
         private static readonly Encoding Utf8WithBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
 
-        public string FormatName => "CSV";
-        public string FileExtension => ".csv";
+        public override string FormatName => "CSV";
+        public override string FileExtension => ".csv";
 
-        public string Export(AnalysisResult result, string outputFolder)
+        protected override void WriteFile(AnalysisResult result, string filePath)
         {
-            string fileName =
-                $"{Path.GetFileNameWithoutExtension(result.FilePath)}_{DateTime.Now:yyyyMMdd_HHmmss}{FileExtension}";
-            string content = BuildCsv(result);
-
-            try
-            {
-                Directory.CreateDirectory(outputFolder);
-                string outputPath = Path.Combine(outputFolder, fileName);
-                File.WriteAllText(outputPath, content, Utf8WithBom);
-                return outputPath;
-            }
-            catch (Exception ex) when (ex is IOException
-                                       || ex is UnauthorizedAccessException
-                                       || ex is ArgumentException
-                                       || ex is NotSupportedException)
-            {
-                throw new ResultExportException(outputFolder, ex);
-            }
+            File.WriteAllText(filePath, BuildCsv(result), Utf8WithBom);
         }
 
         private static string BuildCsv(AnalysisResult result)
