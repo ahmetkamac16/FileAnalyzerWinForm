@@ -6,6 +6,9 @@ using FileAnalyzer.Core.Models;
 using FileAnalyzer.Core.Readers;
 using FileAnalyzer.WinForms.Presentation;
 using Microsoft.Extensions.Logging;
+using FileAnalyzer.Core.Export;
+using FileAnalyzer.Core.Options;
+using Microsoft.Extensions.Options;
 
 namespace FileAnalyzer.WinForms.Views
 {
@@ -14,14 +17,19 @@ namespace FileAnalyzer.WinForms.Views
         private readonly FileReaderFactory _readerFactory;
         private readonly DocumentFolderService _folderService;
         private readonly DocumentAnalysisService _analysisService;
+        private readonly IReadOnlyList<IResultExporter> _exporters;
+        private readonly string _exportFolder;
         private readonly ILogger<MainForm> _logger;
 
         private bool _isBusy;
+        private AnalysisResult? _lastResult;
 
         public MainForm(
             FileReaderFactory readerFactory,
             DocumentFolderService folderService,
             DocumentAnalysisService analysisService,
+            IEnumerable<IResultExporter> exporters,
+            IOptions<FileAnalyzerOptions> options,
             ILogger<MainForm> logger)
         {
             InitializeComponent();
@@ -29,6 +37,8 @@ namespace FileAnalyzer.WinForms.Views
             _readerFactory = readerFactory;
             _folderService = folderService;
             _analysisService = analysisService;
+            _exporters = exporters.OrderBy(exporter => exporter.FormatName).ToList();
+            _exportFolder = options.Value.ExportFolder;
             _logger = logger;
         }
 
@@ -267,6 +277,7 @@ namespace FileAnalyzer.WinForms.Views
 
         private void ShowResult(AnalysisResult result)
         {
+            _lastResult = result;
             lblFileName.Text = Path.GetFileName(result.FilePath);
             lblTotalWords.Text = $"Total words: {result.Words.TotalWordCount:N0}";
             lblDistinctWords.Text = $"Distinct words: {result.Words.DistinctWordCount:N0}";
@@ -276,6 +287,14 @@ namespace FileAnalyzer.WinForms.Views
             dgvPunctuation.DataSource = result.Punctuation
                 .Select(mark => new { Mark = mark.Mark.ToString(), mark.Count })
                 .ToList();
+        }
+
+        private IResultExporter? FindExporterByExtension(string filePath)
+        {
+            string extension = Path.GetExtension(filePath);
+
+            return _exporters.FirstOrDefault(exporter =>
+                string.Equals(exporter.FileExtension, extension, StringComparison.OrdinalIgnoreCase));
         }
 
         private void SetBusy(bool busy)
@@ -294,6 +313,7 @@ namespace FileAnalyzer.WinForms.Views
         private void UpdateActionButtons()
         {
             btnAnalyze.Enabled = !_isBusy && lvDocuments.SelectedItems.Count == 1;
+            btnExport.Enabled = !_isBusy && _lastResult != null;
         }
 
         private static void ShowWarning(string message) =>
@@ -311,6 +331,52 @@ namespace FileAnalyzer.WinForms.Views
             foreach (Control child in control.Controls)
             {
                 EnableFileDrop(child);
+            }
+        }
+
+        private void btnExport_Click(object sender, EventArgs e)
+        {
+            if (_lastResult is null)
+            {
+                return;
+            }
+
+            using var dialog = new SaveFileDialog
+            {
+                Title = "Export analysis results",
+                Filter = string.Join("|", _exporters.Select(exporter =>
+                    $"{exporter.FormatName} files (*{exporter.FileExtension})|*{exporter.FileExtension}")),
+                InitialDirectory = _exportFolder,
+                FileName = ExportFileName.Create(_lastResult),
+                AddExtension = true,
+                OverwritePrompt = true
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            IResultExporter exporter = FindExporterByExtension(dialog.FileName)
+                                       ?? _exporters[dialog.FilterIndex - 1];
+            string filePath = Path.ChangeExtension(dialog.FileName, exporter.FileExtension);
+
+            try
+            {
+                exporter.ExportToFile(_lastResult, filePath);
+
+                _logger.LogInformation("Analysis results exported as {Format}: {FilePath}", exporter.FormatName, filePath);
+                lblStatus.Text = $"Results exported: {Path.GetFileName(filePath)}";
+                MessageBox.Show($"The results were exported to:{Environment.NewLine}{filePath}", "Export Completed",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (ResultExportException ex)
+            {
+                _logger.LogError(ex, "Analysis results could not be exported: {TargetPath}", ex.TargetPath);
+                MessageBox.Show(
+                    $"The results could not be saved to:{Environment.NewLine}{ex.TargetPath}{Environment.NewLine}{Environment.NewLine}" +
+                    "Make sure the file is not open in another program and that you can write to that folder.",
+                    "Export Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

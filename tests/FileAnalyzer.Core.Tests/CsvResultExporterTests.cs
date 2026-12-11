@@ -80,4 +80,16 @@ public class CsvResultExporterTests : IDisposable
 
         Assert.Throws<ResultExportException>(() => _exporter.Export(CreateResult(), blockingFile));
     }
+
+    [Fact]
+    public void ExportToFile_WritesCsvWithBomToGivenPath()
+    {
+        string filePath = Path.Combine(_folder, "my-report.csv");
+
+        _exporter.ExportToFile(CreateResult(), filePath);
+
+        byte[] bytes = File.ReadAllBytes(filePath);
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes.Take(3));
+        Assert.Equal("Type,Item,Count", File.ReadLines(filePath, Encoding.UTF8).First());
+    }
 }

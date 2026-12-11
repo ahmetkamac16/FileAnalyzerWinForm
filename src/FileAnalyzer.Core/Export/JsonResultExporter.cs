@@ -1,11 +1,10 @@
 ﻿using System.Text.Encodings.Web;
 using System.Text.Json;
-using FileAnalyzer.Core.Exceptions;
 using FileAnalyzer.Core.Models;
 
 namespace FileAnalyzer.Core.Export
 {
-    public class JsonResultExporter : IResultExporter
+    public class JsonResultExporter : ResultExporterBase
     {
         private static readonly JsonSerializerOptions SerializerOptions = new()
         {
@@ -14,39 +13,22 @@ namespace FileAnalyzer.Core.Export
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
 
-        public string FormatName => "JSON";
-        public string FileExtension => ".json";
+        public override string FormatName => "JSON";
+        public override string FileExtension => ".json";
 
-        public string Export(AnalysisResult result, string outputFolder)
+        protected override void WriteFile(AnalysisResult result, string filepath)
         {
-            DateTime exportedAt = DateTime.Now;
-            string fileName =
-                $"{Path.GetFileNameWithoutExtension(result.FilePath)}_{exportedAt:yyyyMMdd_HHmmss}{FileExtension}";
-
             var model = new ExportModel(
                 Path.GetFileName(result.FilePath),
                 result.FilePath,
-                exportedAt,
+                DateTime.Now,
                 result.Words.TotalWordCount,
                 result.Words.DistinctWordCount,
                 result.TotalPunctuationCount,
                 result.Words.Frequencies,
                 result.Punctuation);
 
-            try
-            {
-                Directory.CreateDirectory(outputFolder);
-                string outputPath = Path.Combine(outputFolder, fileName);
-                File.WriteAllText(outputPath, JsonSerializer.Serialize(model, SerializerOptions));
-                return outputPath;
-            }
-            catch (Exception ex) when (ex is IOException
-                                       || ex is UnauthorizedAccessException
-                                       || ex is ArgumentException
-                                       || ex is NotSupportedException)
-            {
-                throw new ResultExportException(outputFolder, ex);
-            }
+            File.WriteAllText(filepath, JsonSerializer.Serialize(model, SerializerOptions));
         }
 
         private sealed record ExportModel(
