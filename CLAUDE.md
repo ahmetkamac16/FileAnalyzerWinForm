@@ -112,6 +112,7 @@ FileAnalyzer.slnx
 - Sürükle-bırak olayları üst kaba iletilmediği için `EnableFileDrop(this)` ile formdaki tüm kontrollere bağlanır. `DragDrop` içinde MessageBox gösterilmeden önce `await Task.Yield()` çağrılır; böylece Explorer donmaz.
 - Analiz sonuçları `IResultExporter` ile dışa aktarılır. Exporter'lar `ResultExporterBase`'den türer ve yalnızca `WriteFile` metodunu uygular (Template Method). Klasör oluşturma ve dosya sistemi hatalarını `ResultExportException`'a çevirme taban sınıftadır; `TargetPath` her zaman tam dosya yoludur. Yeni bir format için yalnızca yeni bir exporter sınıfı yazılır.
 - `Export(result, outputFolder)` dosyayı verilen klasöre `ExportFileName.Create` ile üretilen otomatik adla yazar (ConsoleApp, klasör `FileAnalyzer:ExportFolder` ayarından). `ExportToFile(result, filePath)` dosyayı verilen tam yola yazar (WinForms, SaveFileDialog).
+- Eski log dosyaları Serilog'un `retainedFileTimeLimit` özelliğiyle uygulama açılışında silinir. Gün sayısı `FileAnalyzer:LogRetentionDays` ayarından okunur (varsayılan 30). Logger Host'tan önce oluşturulduğu için bu değer `LoggingSetup` içinde doğrudan `appsettings.json`'dan okunur. `retainedFileCountLimit` kapatılmıştır; tek kural gün sayısıdır.
 
 ## Analiz kuralları
 
