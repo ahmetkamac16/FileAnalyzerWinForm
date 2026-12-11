@@ -32,6 +32,7 @@ partial class MainForm
         pnlHeader = new Panel();
         lblTitle = new Label();
         pnlToolbar = new Panel();
+        btnBrowse = new Button();
         lblDocumentsFolder = new Label();
         btnRefresh = new Button();
         cmbFileType = new ComboBox();
@@ -57,7 +58,8 @@ partial class MainForm
         statusMain = new StatusStrip();
         progressAnalysis = new ToolStripProgressBar();
         lblStatus = new ToolStripStatusLabel();
-        btnBrowse = new Button();
+        pnlResultActions = new Panel();
+        btnExport = new Button();
         pnlHeader.SuspendLayout();
         pnlToolbar.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)splitMain).BeginInit();
@@ -72,6 +74,7 @@ partial class MainForm
         ((System.ComponentModel.ISupportInitialize)dgvPunctuation).BeginInit();
         pnlSummary.SuspendLayout();
         statusMain.SuspendLayout();
+        pnlResultActions.SuspendLayout();
         SuspendLayout();
         // 
         // btnLogout
@@ -120,6 +123,16 @@ partial class MainForm
         pnlToolbar.Name = "pnlToolbar";
         pnlToolbar.Size = new Size(1084, 52);
         pnlToolbar.TabIndex = 2;
+        // 
+        // btnBrowse
+        // 
+        btnBrowse.Location = new Point(364, 12);
+        btnBrowse.Name = "btnBrowse";
+        btnBrowse.Size = new Size(90, 28);
+        btnBrowse.TabIndex = 4;
+        btnBrowse.Text = "Browse...";
+        btnBrowse.UseVisualStyleBackColor = true;
+        btnBrowse.Click += btnBrowse_Click;
         // 
         // lblDocumentsFolder
         // 
@@ -179,6 +192,7 @@ partial class MainForm
         // 
         splitMain.Panel2.Controls.Add(tlpResults);
         splitMain.Panel2.Controls.Add(pnlSummary);
+        splitMain.Panel2.Controls.Add(pnlResultActions);
         splitMain.Size = new Size(1084, 531);
         splitMain.SplitterDistance = 480;
         splitMain.TabIndex = 3;
@@ -396,15 +410,26 @@ partial class MainForm
         lblStatus.Text = "Ready";
         lblStatus.TextAlign = ContentAlignment.MiddleLeft;
         // 
-        // btnBrowse
+        // pnlResultActions
         // 
-        btnBrowse.Location = new Point(364, 12);
-        btnBrowse.Name = "btnBrowse";
-        btnBrowse.Size = new Size(90, 28);
-        btnBrowse.TabIndex = 4;
-        btnBrowse.Text = "Browse...";
-        btnBrowse.UseVisualStyleBackColor = true;
-        btnBrowse.Click += btnBrowse_Click;
+        pnlResultActions.Controls.Add(btnExport);
+        pnlResultActions.Dock = DockStyle.Bottom;
+        pnlResultActions.Location = new Point(0, 483);
+        pnlResultActions.Name = "pnlResultActions";
+        pnlResultActions.Size = new Size(600, 48);
+        pnlResultActions.TabIndex = 2;
+        // 
+        // btnExport
+        // 
+        btnExport.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnExport.Enabled = false;
+        btnExport.Location = new Point(488, 6);
+        btnExport.Name = "btnExport";
+        btnExport.Size = new Size(100, 30);
+        btnExport.TabIndex = 0;
+        btnExport.Text = "Export...";
+        btnExport.UseVisualStyleBackColor = true;
+        btnExport.Click += btnExport_Click;
         // 
         // MainForm
         // 
@@ -441,6 +466,7 @@ partial class MainForm
         pnlSummary.PerformLayout();
         statusMain.ResumeLayout(false);
         statusMain.PerformLayout();
+        pnlResultActions.ResumeLayout(false);
         ResumeLayout(false);
         PerformLayout();
     }
@@ -477,4 +503,6 @@ partial class MainForm
     private ToolStripProgressBar progressAnalysis;
     private ToolStripStatusLabel lblStatus;
     private Button btnBrowse;
+    private Panel pnlResultActions;
+    private Button btnExport;
 }
