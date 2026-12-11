@@ -78,4 +78,37 @@ public class JsonResultExporterTests : IDisposable
         Assert.Throws<ResultExportException>(() =>
             _exporter.Export(CreateResult(new WordFrequency("elma", 1)), blockingFile));
     }
+
+    [Fact]
+    public void ExportToFile_WritesJsonToGivenPath()
+    {
+        string filePath = Path.Combine(_folder, "my-report.json");
+
+        _exporter.ExportToFile(CreateResult(new WordFrequency("elma", 2)), filePath);
+
+        using JsonDocument json = JsonDocument.Parse(File.ReadAllText(filePath));
+        Assert.Equal("ornek.txt", json.RootElement.GetProperty("fileName").GetString());
+    }
+
+    [Fact]
+    public void ExportToFile_MissingFolder_IsCreated()
+    {
+        string filePath = Path.Combine(_folder, "Reports", "2026", "my-report.json");
+
+        _exporter.ExportToFile(CreateResult(new WordFrequency("elma", 1)), filePath);
+
+        Assert.True(File.Exists(filePath));
+    }
+
+    [Fact]
+    public void ExportToFile_PathIsAFolder_ThrowsWithTargetPath()
+    {
+        string folderPath = Path.Combine(_folder, "existing-folder");
+        Directory.CreateDirectory(folderPath);
+
+        var exception = Assert.Throws<ResultExportException>(() =>
+            _exporter.ExportToFile(CreateResult(new WordFrequency("elma", 1)), folderPath));
+
+        Assert.Equal(folderPath, exception.TargetPath);
+    }
 }
