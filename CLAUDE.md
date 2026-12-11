@@ -54,65 +54,106 @@ FileAnalyzer, yapılandırılmış bir doküman klasöründeki metin tabanlı do
 
 ```
 FileAnalyzer.slnx
-├── src/FileAnalyzer.Core/          Class library (net10.0): okuyucular, analiz, modeller, exception'lar, servisler
+├── src/FileAnalyzer.Core/          Class library (net10.0): okuyucular, analiz, dışa aktarma, kimlik doğrulama, modeller, exception'lar, servisler
 ├── src/FileAnalyzer.ConsoleApp/    Konsol arayüzü: giriş noktası, menüler, konsol raporlama, logging kurulumu
-├── src/FileAnalyzer.WinForms/      WinForms arayüzü (net10.0-windows): Program.cs (host), Logging/, Views/
+├── src/FileAnalyzer.WinForms/      WinForms arayüzü (net10.0-windows): Program.cs (host), Logging/, Presentation/, Views/
 ├── tests/FileAnalyzer.Core.Tests/  Core için xUnit testleri
 └── Directory.Build.props           Ortak ayarlar (LangVersion, ImplicitUsings, Nullable)
 ```
 
 ## Mimari kurallar
-
-- **Core hiçbir arayüze bağımlı olamaz.** `Console`, WinForms, ConsoleApp veya WinForms projesi referansı içermez. Core veri döndürür ve anlamlı exception'lar fırlatır; nasıl gösterileceğine arayüz karar verir.
+ 
+### Katmanlar ve bağımlılıklar
+ 
+- **Core hiçbir arayüze bağımlı olamaz.** `System.Console` veya `System.Windows.Forms` kullanmaz, ConsoleApp veya WinForms projesine referans vermez. Core veri döndürür ve anlamlı exception'lar fırlatır; nasıl gösterileceğine arayüz karar verir.
 - Bağımlılık yönü: `ConsoleApp → Core`, `WinForms → Core`, `Tests → Core`. Ters yön ve arayüzler arası referans yasaktır.
-- **Yeni dosya türü** (örn. `.csv`, `.xlsx`) eklemek yalnızca yeni bir `IFileReader` sınıfı yazmayı gerektirmelidir. Desteklenen uzantılar, uzantı menüsü, ComboBox, OpenFileDialog filtresi ve sürükle-bırak kontrolü kayıtlı okuyuculardan üretilir, elle yazılmaz.
+- Core servisleri `AddFileAnalyzerCore()` ile DI'a kaydedilir; `IFileReader` ve `IResultExporter` uygulayan sınıflar assembly taramasıyla otomatik bulunur (soyut sınıflar atlanır).
+- Hata tipleri `FileAnalyzerException` sınıfından türer. Arayüz bilinen hataları türlerine göre ayrı ayrı veya bu temel sınıfla yakalar.
+ 
+### Okuma ve analiz
+ 
+- **Yeni dosya türü** (örn. `.csv`, `.rtf`) eklemek yalnızca yeni bir `IFileReader` sınıfı yazmayı gerektirmelidir. Desteklenen uzantılar, uzantı menüsü, ComboBox, OpenFileDialog filtresi ve sürükle-bırak kontrolü kayıtlı okuyuculardan üretilir, elle yazılmaz. Mevcut okuyucular: `.docx`, `.pdf`, `.txt`, `.xlsx`. Desteklenen uzantılar alfabetik sıralanır.
 - Bir dosyanın desteklenip desteklenmediği `FileReaderFactory.IsSupported` ile sorulur. Arayüzde uzantı karşılaştırması yapılmaz.
 - Okuma, analiz ve gösterme ayrı sınıflardadır (`IFileReader` → `TextAnalyzer` / `PunctuationAnalyzer` → reporter / form).
 - Analiz sonuçları değişmez (`record`) tiplerdir; analizörler ortak bir nesneyi değiştirmez, sonuç döndürür.
 - Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır.
 - `DocumentAnalysisService.Analyze` opsiyonel bir `IProgress<AnalysisStage>` alır ve aşamaları (`Reading`, `AnalyzingWords`, `AnalyzingPunctuation`, `Completed`) bildirir. Parametre verilmezse davranış değişmez.
-- Ayarlar `appsettings.json` dosyasından `Microsoft.Extensions.Configuration` ve Options pattern ile okunur.
-- Core servisleri `AddFileAnalyzerCore()` ile DI'a kaydedilir; `IFileReader` ve `IResultExporter` uygulayan sınıflar assembly taramasıyla otomatik bulunur. Desteklenen uzantılar alfabetik sıralanır.
-- Hata tipleri `FileAnalyzerException` sınıfından türer; arayüz bilinen hataları bu temel sınıfla yakalar.
-- Loglama .NET'in `ILogger<T>` arayüzüyle yapılır; Serilog dosyaya yazar (`Logs/log-yyyyMMdd.txt`, format `[yyyy-MM-dd HH:mm:ss] LEVEL - mesaj`). Log mesajlarında string interpolation değil, mesaj şablonu (`{Property}`) kullanılır. Serilog kurulumu (`LoggingSetup`, `LevelNameEnricher`) her uygulama projesinde ayrı tutulur; Core Serilog'a bağımlı değildir.
-- `FileAnalyzerOptions` Core'dadır ama ayar okuma ve `DocumentFolderService` kaydı uygulama projesinin (`Program.cs`) işidir; Core, Configuration paketlerine bağımlı değildir.
+- Toplu analiz `BatchAnalysisService` ile yapılır; bilinen hatalar dosyayı atlatır, işlem durmaz.
+ 
+### Dışa aktarma
+ 
 - Analiz sonuçları `IResultExporter` ile dışa aktarılır. Exporter'lar `ResultExporterBase`'den türer ve yalnızca `WriteFile` metodunu uygular (Template Method). Klasör oluşturma ve dosya sistemi hatalarını `ResultExportException`'a çevirme taban sınıftadır; `TargetPath` her zaman tam dosya yoludur. Yeni bir format için yalnızca yeni bir exporter sınıfı yazılır.
-- `Export(result, outputFolder)` dosyayı verilen klasöre `ExportFileName.Create` ile üretilen otomatik adla yazar (ConsoleApp, klasör `FileAnalyzer:ExportFolder` ayarından). `ExportToFile(result, filePath)` dosyayı verilen tam yola yazar (WinForms, SaveFileDialog).- Toplu analiz `BatchAnalysisService` ile yapılır; bilinen hatalar dosyayı atlatır, işlem durmaz.
+- Mevcut formatlar: JSON, CSV (UTF-8 BOM) ve Excel (`XlsxResultExporter`; Summary, Words ve Punctuation sayfaları, sayılar sayısal hücre olarak).
+- `Export(result, outputFolder)` dosyayı verilen klasöre `ExportFileName.Create` ile üretilen otomatik adla yazar (ConsoleApp, klasör `FileAnalyzer:ExportFolder` ayarından). `ExportToFile(result, filePath)` dosyayı verilen tam yola yazar (WinForms, SaveFileDialog).
+ 
+### Ayarlar ve loglama
+ 
+- Ayarlar `appsettings.json` dosyasından `Microsoft.Extensions.Configuration` ve Options pattern ile okunur.
+- `FileAnalyzerOptions` Core'dadır ama ayar okuma ve `DocumentFolderService` kaydı uygulama projesinin (`Program.cs`) işidir; Core, Configuration paketlerine bağımlı değildir.
+- Loglama .NET'in `ILogger<T>` arayüzüyle yapılır; Serilog dosyaya yazar (`Logs/log-yyyyMMdd.txt`, format `[yyyy-MM-dd HH:mm:ss] LEVEL - mesaj`). Log mesajlarında string interpolation değil, mesaj şablonu (`{Property}`) kullanılır.
+- Serilog kurulumu (`LoggingSetup`, `LevelNameEnricher`) her uygulama projesinde ayrı tutulur; Core Serilog'a bağımlı değildir.
+ 
+### Kimlik doğrulama
+ 
 - Kimlik doğrulama (`AuthService`, `PasswordHasher`, `IUserRepository`, `TxtUserRepository`) Core'dadır. `AuthService` log yazmaz; doğrulama ve iş kuralı hatalarını `AuthResult.Fail` olarak döndürür, depolama hataları `UserStoreException` olarak fırlatılır.
 - Şifreler PBKDF2-HMAC-SHA256 ile saklanır (600 000 iterasyon, 16 byte salt, 32 byte hash). `users.txt` satır formatı: `username|iterations|salt|hash`. Bu format ve parametreler eski kayıtlarla uyumluluk için değiştirilmez.
 - "Kullanıcı bulunamadı" ve "şifre yanlış" durumları aynı mesajı döndürür (kullanıcı adı ifşası önlenir).
-
+ 
 ### ConsoleApp
-
+ 
 - `Program.cs` yalnızca host'u kurar; konsol akışını (menü döngüsü) `FileAnalyzerApp` yönetir. Menü bileşenleri `ConsoleApp/UI` altındadır ve geçersiz girişte tekrar sorar.
-
+ 
 ### WinForms
-
+ 
+**Yapı ve akış**
+ 
 - **Form sınıflarında dosya okuma veya analiz mantığı yoktur.** Formlar yalnızca Core servislerini çağırır ve sonucu gösterir.
-- `Program.cs` composition root'tur: Serilog'u kurar, host'u (config, DI, logging) oluşturur, global hata yakalayıcıları bağlar, doküman klasörünü hazırlar ve formu DI'dan alarak açar. Host çalıştırılmaz (`host.Run()` yok); yalnızca altyapı için kullanılır.
+- `Program.cs` composition root'tur: Serilog'u kurar, host'u (config, DI, logging) oluşturur, global hata yakalayıcıları bağlar, doküman klasörünü hazırlar ve formları DI'dan alarak açar. Host çalıştırılmaz (`host.Run()` yok); yalnızca altyapı için kullanılır.
 - Formlar bağımlılıklarını constructor'dan alır, `new` ile oluşturmaz. Formlar DI'a `Transient` kaydedilir.
-- Core senkrondur; uzun işlemler formda `await Task.Run(...)` ile arka plana alınır, ilerleme `IProgress<T>` ile bildirilir. Arayüz işlem sırasında donmaz.
-- Olay metotları (`async void`) ince tutulur ve `async Task` metotları çağırır; try/catch bu metotlarda, arayüz sınırında yapılır.
-- Form dosyaları `Views/` altındadır; namespace `FileAnalyzer.WinForms.Views`.
 - Uygulama akışını `Program.cs` yönetir: her oturum ayrı bir DI scope'unda çalışır (LoginForm → MainForm). Logout, MainForm'daki `LogoutRequested` özelliğiyle bildirilir ve yeni bir LoginForm açılır. Formlar birbirini oluşturmaz.
 - Auth servisleri ve kullanıcı dosyası yolu (`Users/users.txt`) WinForms `Program.cs`'te kaydedilir; ConsoleApp kimlik doğrulama kullanmaz.
-- Olay metotlarında `sender` parametresi `object?` olarak yazılır.
-- Görünüme özel yardımcılar (`FileTypeOption`, `DisplayFormatter`) `Presentation/` altındadır; iş mantığı içermez, Core'dan gelen veriyi gösterime hazırlar.
+- Form dosyaları `Views/` altındadır; namespace `FileAnalyzer.WinForms.Views`. Görünüme özel yardımcılar (`FileTypeOption`, `DisplayFormatter`) `Presentation/` altındadır; iş mantığı içermez, Core'dan gelen veriyi gösterime hazırlar.
+ 
+**Olaylar ve hata yönetimi**
+ 
+- Olay metotları ince tutulur; `sender` parametresi `object?` olarak yazılır. `async void` yalnızca olay metotlarında kullanılır ve asıl işi yapan `async Task` metotlarını çağırır; try/catch bu metotlarda, arayüz sınırında yapılır.
+- Durum çubuğu mesajlarını olay metotları yazar; `LoadDocuments` durum mesajı yazmaz (aksi halde analiz hatası gibi daha önemli mesajların üzerine yazar).
+ 
+**Ana ekran ve doküman listesi**
+ 
+- MainForm yerleşimi `Dock` ile yapılır (pnlHeader → pnlToolbar → splitMain, en altta statusMain). Sol panel doküman listesi, sağ panel analiz sonuçları içindir.
 - Dosya türü ComboBox'ı `FileTypeOption.CreateAll(FileReaderFactory.SupportedExtensions)` ile doldurulur; ilk seçenek "All" tüm uzantıları kapsar. Seçili öğe doğrudan `DocumentFolderService.GetDocuments()` metoduna verilir.
 - Doküman listesinde her satırın `Tag` özelliği ilgili `DocumentInfo` nesnesini tutar.
 - Boş klasör ve klasör erişim hataları liste alanındaki `lblEmptyFolder` etiketinde gösterilir (MessageBox kullanılmaz); erişim hataları ERROR olarak loglanır.
-- MainForm yerleşimi `Dock` ile yapılır (pnlHeader → pnlToolbar → splitMain). Sol panel doküman listesi, sağ panel analiz sonuçları içindir.
-- Analiz `await Task.Run(() => _analysisService.Analyze(path, progress))` ile yapılır. İlerleme için `Progress<AnalysisStage>` UI thread'inde oluşturulur; böylece raporlar `Invoke` gerekmeden UI thread'ine gelir.
+ 
+**Analiz**
+ 
+- Core senkrondur. Analiz `await Task.Run(() => _analysisService.Analyze(path, progress))` ile arka plana alınır, arayüz donmaz. İlerleme için `Progress<AnalysisStage>` UI thread'inde oluşturulur; böylece raporlar `Invoke` gerekmeden UI thread'ine gelir.
 - İşlem sırasında `SetBusy(true)` ile kontroller kilitlenir. `_isBusy` bayrağı ikinci bir analizi engeller ve analiz sürerken form kapatılamaz.
 - Analiz hataları tipine göre yakalanır: `DocumentNotFoundException`, `EmptyDocumentException` ve `UnsupportedFileTypeException` WARN, `FileReadException` ERROR olarak loglanır. Beklenmeyen hatalar global `Application.ThreadException` yakalayıcısına bırakılır.
 - Sonuç tabloları `DataSource` ile doldurulur; sıralama Core'dan geldiği gibi kullanılır.
-- Designer: Docking sırası `Controls.Add` sırasıyla belirlenir (ilk eklenen en önde). Formun fontu punto cinsindendir (`GraphicsUnit.Point`, `AutoScaleDimensions = 7F, 17F`). Kontroller dolu bir kaba eklenecekse önce hedef kap seçilip Toolbox'taki kontrole çift tıklanır.
+ 
+**Dosya seçimi**
+ 
 - Analiz edilecek dosya üç yoldan gelir (liste, Gözat, sürükle-bırak) ve hepsi `AnalyzeAsync(filePath)` metoduna gider. Dışarıdan gelen dosyalar (Gözat, sürükle-bırak) önce `AnalyzeExternalFileAsync` içinde `IsSupported` ile kontrol edilir; desteklenmeyen dosyada kullanıcıya desteklenen türler listelenir ve WARN loglanır.
 - OpenFileDialog filtresi `FileTypeOption.ToFileDialogFilter()` ile üretilir; dialog doküman klasöründe açılır.
 - Sürükle-bırak olayları üst kaba iletilmediği için `EnableFileDrop(this)` ile formdaki tüm kontrollere bağlanır. `DragDrop` içinde MessageBox gösterilmeden önce `await Task.Yield()` çağrılır; böylece Explorer donmaz.
-- Analiz sonuçları `IResultExporter` ile dışa aktarılır. Exporter'lar `ResultExporterBase`'den türer ve yalnızca `WriteFile` metodunu uygular (Template Method). Klasör oluşturma ve dosya sistemi hatalarını `ResultExportException`'a çevirme taban sınıftadır; `TargetPath` her zaman tam dosya yoludur. Yeni bir format için yalnızca yeni bir exporter sınıfı yazılır.
-- `Export(result, outputFolder)` dosyayı verilen klasöre `ExportFileName.Create` ile üretilen otomatik adla yazar (ConsoleApp, klasör `FileAnalyzer:ExportFolder` ayarından). `ExportToFile(result, filePath)` dosyayı verilen tam yola yazar (WinForms, SaveFileDialog).
+ 
+**Dışa aktarma**
+ 
+- SaveFileDialog filtresi `FormatName`'e göre sıralanmış exporter'lardan üretilir. Dialog `ExportFolder` klasöründe, `ExportFileName.Create` ile üretilen önerilen adla açılır.
+- Kullanıcı tanınan bir uzantı yazdıysa o uzantının formatı, yazmadıysa seçili filtrenin formatı kullanılır; böylece üzerine yazma uyarısı her zaman gerçekten yazılan dosya için gösterilir.
+- Dışa aktarılan sonuç, ekranda gösterilen sonuçtur (`_lastResult`). Başarılı export INFO, başarısız export ERROR olarak loglanır.
+ 
+**Loglama**
+ 
 - Eski log dosyaları Serilog'un `retainedFileTimeLimit` özelliğiyle uygulama açılışında silinir. Gün sayısı `FileAnalyzer:LogRetentionDays` ayarından okunur (varsayılan 30). Logger Host'tan önce oluşturulduğu için bu değer `LoggingSetup` içinde doğrudan `appsettings.json`'dan okunur. `retainedFileCountLimit` kapatılmıştır; tek kural gün sayısıdır.
+ 
+**Designer**
+ 
+- Docking sırası `Controls.Add` sırasıyla belirlenir (ilk eklenen en önde, en son yerleşir). Sıra Designer arayüzünden düzeltilemezse `*.Designer.cs` dosyasındaki `Controls.Add` satırlarının sırası değiştirilir (önce Designer sekmesi kapatılır).
+- Formun fontu punto cinsindendir (`GraphicsUnit.Point`, `AutoScaleDimensions = 7F, 17F`).
+- Kontroller dolu bir kaba eklenecekse önce hedef kap seçilip Toolbox'taki kontrole çift tıklanır.
 
 ## Analiz kuralları
 
@@ -151,7 +192,7 @@ Her davranış değişikliğinden sonra testler yeşil kalmalıdır; Core'daki d
 
 ## Git düzeni
 
-- `main` her zaman çalışır durumdadır. Her adım kısa ömürlü bir `feature/<konu>` branch'inde yapılır, pull request ile ("Create a merge commit") main'e birleştirilir ve branch silinir.
+- `main` her zaman çalışır durumdadır. Her adım kısa ömürlü bir branch'te yapılır: özellikler için `feature/<konu>`, bakım ve temizlik işleri için `chore/<konu>`. Branch pull request ile ("Create a merge commit") main'e birleştirilir ve silinir.
 - Küçük, anlamlı, İngilizce ve emir kipinde commit mesajları (örn. `Add DocumentFolderService`).
 - `bin/`, `obj/`, `Logs/` ve `Users/` asla commit'lenmez.
 
@@ -170,5 +211,10 @@ WinForms projesi:
 - [x] Adım 6: Async analiz, ilerleme ve sonuç tabloları
 - [x] Adım 7: Gözat ve sürükle-bırak
 - [x] Adım 8: SaveFileDialog ile export
-- [ ] Adım 9: Bonuslar (log temizliği, Excel export, FileSystemWatcher, ayarlar ekranı, çoklu seçim)
+- [ ] Adım 9: Bonuslar
+  - [x] 9.1 Eski log dosyalarının temizlenmesi
+  - [x] 9.2 Excel'e export
+  - [ ] 9.3 FileSystemWatcher ile klasör izleme
+  - [ ] 9.4 Ayarlar ekranı (FolderBrowserDialog)
+  - [ ] 9.5 Çoklu dosya seçimi
 - [ ] Adım 10: README, ekran görüntüleri, teslim

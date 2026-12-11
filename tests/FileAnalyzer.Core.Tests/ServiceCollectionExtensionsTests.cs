@@ -35,4 +35,12 @@ public class ServiceCollectionExtensionsTests
 
         Assert.Contains(exporters, exporter => exporter is JsonResultExporter);
     }
+
+    [Fact]
+    public void AddFileAnalyzerCore_RegistersXlsxResultExporter()
+    {
+        var exporters = _provider.GetServices<IResultExporter>();
+
+        Assert.Contains(exporters, exporter => exporter is XlsxResultExporter);
+    }
 }
