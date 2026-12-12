@@ -17,6 +17,7 @@ namespace FileAnalyzer.WinForms.Views
         private readonly FileReaderFactory _readerFactory;
         private readonly DocumentFolderService _folderService;
         private readonly DocumentAnalysisService _analysisService;
+        private readonly DocumentFolderWatcher _folderWatcher;
         private readonly IReadOnlyList<IResultExporter> _exporters;
         private readonly string _exportFolder;
         private readonly ILogger<MainForm> _logger;
@@ -28,6 +29,7 @@ namespace FileAnalyzer.WinForms.Views
             FileReaderFactory readerFactory,
             DocumentFolderService folderService,
             DocumentAnalysisService analysisService,
+            DocumentFolderWatcher folderWatcher,
             IEnumerable<IResultExporter> exporters,
             IOptions<FileAnalyzerOptions> options,
             ILogger<MainForm> logger)
@@ -37,12 +39,17 @@ namespace FileAnalyzer.WinForms.Views
             _readerFactory = readerFactory;
             _folderService = folderService;
             _analysisService = analysisService;
+            _folderWatcher = folderWatcher;
             _exporters = exporters.OrderBy(exporter => exporter.FormatName).ToList();
             _exportFolder = options.Value.ExportFolder;
             _logger = logger;
+
+            _folderWatcher.DocumentsChanged += FolderWatcher_DocumentsChanged;
         }
 
         public bool LogoutRequested { get; private set; }
+
+        // Events
 
         private void MainForm_Load(object? sender, EventArgs e)
         {
@@ -54,6 +61,7 @@ namespace FileAnalyzer.WinForms.Views
             }
 
             cmbFileType.SelectedIndex = 0;
+            StartWatchingDocumentsFolder();
         }
 
         private void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
@@ -64,6 +72,11 @@ namespace FileAnalyzer.WinForms.Views
                 MessageBox.Show("Please wait until the analysis is finished.", "Analysis in Progress",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
+        }
+        private void MainForm_FormClosed(object sender, FormClosedEventArgs e)
+        {
+            _folderWatcher.DocumentsChanged -= FolderWatcher_DocumentsChanged;
+            _folderWatcher.Stop();
         }
 
         private void cmbFileType_SelectedIndexChanged(object? sender, EventArgs e) => LoadDocuments();
@@ -135,12 +148,33 @@ namespace FileAnalyzer.WinForms.Views
             Close();
         }
 
+        private void FolderWatcher_DocumentsChanged(object? sender, EventArgs e)
+        {
+            // Raised on a background thread: controls may only be touched on the UI thread.
+            if (IsDisposed || !IsHandleCreated)
+            {
+                return;
+            }
+
+            try
+            {
+                BeginInvoke(RefreshDocumentsFromWatcher);
+            }
+            catch (InvalidOperationException)
+            {
+                // The form was closed between the check above and BeginInvoke; there is nothing to refresh.
+            }
+        }
+
+        // Document List
         private void LoadDocuments()
         {
             if (cmbFileType.SelectedItem is not FileTypeOption option)
             {
                 return;
             }
+
+            string? selectedPath = GetSelectedDocument()?.FullPath;
 
             lvDocuments.BeginUpdate();
             lvDocuments.Items.Clear();
@@ -150,6 +184,7 @@ namespace FileAnalyzer.WinForms.Views
                 if (_folderService.EnsureFolderExists())
                 {
                     _logger.LogInformation("Documents folder created: {FolderPath}", _folderService.FolderPath);
+                    StartWatchingDocumentsFolder();
                 }
 
                 IReadOnlyList<DocumentInfo> documents = _folderService.GetDocuments(option.Extensions);
@@ -160,6 +195,11 @@ namespace FileAnalyzer.WinForms.Views
                     item.SubItems.Add(DisplayFormatter.FormatSize(document.SizeInBytes));
                     item.SubItems.Add(DisplayFormatter.FormatDate(document.LastModified));
                     lvDocuments.Items.Add(item);
+
+                    if (string.Equals(document.FullPath, selectedPath, StringComparison.OrdinalIgnoreCase))   // yeni
+                    {
+                        item.Selected = true;
+                    }
                 }
 
                 ShowListMessage(documents.Count == 0
@@ -184,10 +224,36 @@ namespace FileAnalyzer.WinForms.Views
             lblEmptyFolder.Visible = message != null;
         }
 
+        private void StartWatchingDocumentsFolder()
+        {
+            try
+            {
+                _folderWatcher.Start(_folderService.FolderPath, _readerFactory.SupportedExtensions);
+                _logger.LogInformation("Watching documents folder: {FolderPath}", _folderService.FolderPath);
+            }
+            catch (DocumentFolderAccessException ex)
+            {
+                _logger.LogWarning(ex, "Documents folder could not be watched: {FolderPath}", ex.FolderPath);
+            }
+        }
+
+        private void RefreshDocumentsFromWatcher()
+        {
+            LoadDocuments();
+
+            if (!_isBusy)
+            {
+                lblStatus.Text = $"Document list updated automatically: {lvDocuments.Items.Count} file(s)";
+            }
+        }
+
+        private DocumentInfo? GetSelectedDocument() =>
+            lvDocuments.SelectedItems.Count == 1 ? lvDocuments.SelectedItems[0].Tag as DocumentInfo : null;
+
+        // Analyze
         private async Task AnalyzeSelectedDocumentAsync()
         {
-            if (lvDocuments.SelectedItems.Count != 1 ||
-                lvDocuments.SelectedItems[0].Tag is not DocumentInfo document)
+            if (GetSelectedDocument() is not DocumentInfo document)
             {
                 return;
             }
@@ -297,6 +363,7 @@ namespace FileAnalyzer.WinForms.Views
                 string.Equals(exporter.FileExtension, extension, StringComparison.OrdinalIgnoreCase));
         }
 
+        // State Management
         private void SetBusy(bool busy)
         {
             _isBusy = busy;
@@ -379,5 +446,7 @@ namespace FileAnalyzer.WinForms.Views
                     "Export Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
+
+        
     }
 }
