@@ -55,11 +55,11 @@ partial class MainForm
         lblDistinctWords = new Label();
         lblTotalWords = new Label();
         lblFileName = new Label();
+        pnlResultActions = new Panel();
+        btnExport = new Button();
         statusMain = new StatusStrip();
         progressAnalysis = new ToolStripProgressBar();
         lblStatus = new ToolStripStatusLabel();
-        pnlResultActions = new Panel();
-        btnExport = new Button();
         pnlHeader.SuspendLayout();
         pnlToolbar.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)splitMain).BeginInit();
@@ -73,8 +73,8 @@ partial class MainForm
         grpPunctuation.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)dgvPunctuation).BeginInit();
         pnlSummary.SuspendLayout();
-        statusMain.SuspendLayout();
         pnlResultActions.SuspendLayout();
+        statusMain.SuspendLayout();
         SuspendLayout();
         // 
         // btnLogout
@@ -275,7 +275,7 @@ partial class MainForm
         tlpResults.Padding = new Padding(8, 0, 8, 8);
         tlpResults.RowCount = 1;
         tlpResults.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        tlpResults.Size = new Size(600, 447);
+        tlpResults.Size = new Size(600, 399);
         tlpResults.TabIndex = 1;
         // 
         // grpRepeatedWords
@@ -284,7 +284,7 @@ partial class MainForm
         grpRepeatedWords.Dock = DockStyle.Fill;
         grpRepeatedWords.Location = new Point(11, 3);
         grpRepeatedWords.Name = "grpRepeatedWords";
-        grpRepeatedWords.Size = new Size(344, 433);
+        grpRepeatedWords.Size = new Size(344, 385);
         grpRepeatedWords.TabIndex = 0;
         grpRepeatedWords.TabStop = false;
         grpRepeatedWords.Text = "Repeated words";
@@ -305,7 +305,7 @@ partial class MainForm
         dgvRepeatedWords.ReadOnly = true;
         dgvRepeatedWords.RowHeadersVisible = false;
         dgvRepeatedWords.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        dgvRepeatedWords.Size = new Size(338, 409);
+        dgvRepeatedWords.Size = new Size(338, 361);
         dgvRepeatedWords.TabIndex = 0;
         // 
         // grpPunctuation
@@ -314,7 +314,7 @@ partial class MainForm
         grpPunctuation.Dock = DockStyle.Fill;
         grpPunctuation.Location = new Point(361, 3);
         grpPunctuation.Name = "grpPunctuation";
-        grpPunctuation.Size = new Size(228, 433);
+        grpPunctuation.Size = new Size(228, 385);
         grpPunctuation.TabIndex = 1;
         grpPunctuation.TabStop = false;
         grpPunctuation.Text = "Punctuation marks";
@@ -335,7 +335,7 @@ partial class MainForm
         dgvPunctuation.ReadOnly = true;
         dgvPunctuation.RowHeadersVisible = false;
         dgvPunctuation.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        dgvPunctuation.Size = new Size(222, 409);
+        dgvPunctuation.Size = new Size(222, 361);
         dgvPunctuation.TabIndex = 0;
         // 
         // pnlSummary
@@ -387,6 +387,27 @@ partial class MainForm
         lblFileName.TabIndex = 0;
         lblFileName.Text = "No document analyzed yet.";
         // 
+        // pnlResultActions
+        // 
+        pnlResultActions.Controls.Add(btnExport);
+        pnlResultActions.Dock = DockStyle.Bottom;
+        pnlResultActions.Location = new Point(0, 483);
+        pnlResultActions.Name = "pnlResultActions";
+        pnlResultActions.Size = new Size(600, 48);
+        pnlResultActions.TabIndex = 2;
+        // 
+        // btnExport
+        // 
+        btnExport.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnExport.Enabled = false;
+        btnExport.Location = new Point(488, 6);
+        btnExport.Name = "btnExport";
+        btnExport.Size = new Size(100, 30);
+        btnExport.TabIndex = 0;
+        btnExport.Text = "Export...";
+        btnExport.UseVisualStyleBackColor = true;
+        btnExport.Click += btnExport_Click;
+        // 
         // statusMain
         // 
         statusMain.Items.AddRange(new ToolStripItem[] { progressAnalysis, lblStatus });
@@ -410,27 +431,6 @@ partial class MainForm
         lblStatus.Text = "Ready";
         lblStatus.TextAlign = ContentAlignment.MiddleLeft;
         // 
-        // pnlResultActions
-        // 
-        pnlResultActions.Controls.Add(btnExport);
-        pnlResultActions.Dock = DockStyle.Bottom;
-        pnlResultActions.Location = new Point(0, 483);
-        pnlResultActions.Name = "pnlResultActions";
-        pnlResultActions.Size = new Size(600, 48);
-        pnlResultActions.TabIndex = 2;
-        // 
-        // btnExport
-        // 
-        btnExport.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        btnExport.Enabled = false;
-        btnExport.Location = new Point(488, 6);
-        btnExport.Name = "btnExport";
-        btnExport.Size = new Size(100, 30);
-        btnExport.TabIndex = 0;
-        btnExport.Text = "Export...";
-        btnExport.UseVisualStyleBackColor = true;
-        btnExport.Click += btnExport_Click;
-        // 
         // MainForm
         // 
         AutoScaleDimensions = new SizeF(7F, 17F);
@@ -447,6 +447,7 @@ partial class MainForm
         StartPosition = FormStartPosition.CenterScreen;
         Text = "File Analyzer";
         FormClosing += MainForm_FormClosing;
+        FormClosed += MainForm_FormClosed;
         Load += MainForm_Load;
         pnlHeader.ResumeLayout(false);
         pnlHeader.PerformLayout();
@@ -464,9 +465,9 @@ partial class MainForm
         ((System.ComponentModel.ISupportInitialize)dgvPunctuation).EndInit();
         pnlSummary.ResumeLayout(false);
         pnlSummary.PerformLayout();
+        pnlResultActions.ResumeLayout(false);
         statusMain.ResumeLayout(false);
         statusMain.PerformLayout();
-        pnlResultActions.ResumeLayout(false);
         ResumeLayout(false);
         PerformLayout();
     }

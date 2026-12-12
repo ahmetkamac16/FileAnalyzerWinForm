@@ -1,4 +1,5 @@
 ﻿using FileAnalyzer.Core.Analysis;
+using FileAnalyzer.Core.Documents;
 using FileAnalyzer.Core.Export;
 using FileAnalyzer.Core.Readers;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ namespace FileAnalyzer.Core.DependencyInjection
             services.AddSingleton<PunctuationAnalyzer>();
             services.AddSingleton<DocumentAnalysisService>();
             services.AddSingleton<BatchAnalysisService>();
+            services.AddTransient(_ => new DocumentFolderWatcher(TimeSpan.FromMilliseconds(500)));
 
             return services;
         }
