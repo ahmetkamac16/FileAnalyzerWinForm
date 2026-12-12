@@ -77,6 +77,7 @@ FileAnalyzer.slnx
 - Okuma, analiz ve gösterme ayrı sınıflardadır (`IFileReader` → `TextAnalyzer` / `PunctuationAnalyzer` → reporter / form).
 - Analiz sonuçları değişmez (`record`) tiplerdir; analizörler ortak bir nesneyi değiştirmez, sonuç döndürür.
 - Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır.
+- Doküman klasörü `DocumentFolderWatcher` (Core, `FileSystemWatcher` sarmalayıcısı) ile izlenir. Desteklenen uzantılardaki değişiklikler 500 ms debounce ile tek bir `DocumentsChanged` olayına dönüştürülür. Olay arka plan thread'inde tetiklenir; arayüz UI thread'ine kendisi geçer. Watcher durum tuttuğu için DI'a `Transient` kaydedilir; her kullanan kendi örneğini alır. MailWorker Service de aynı sınıfı kullanacaktır.
 - `DocumentAnalysisService.Analyze` opsiyonel bir `IProgress<AnalysisStage>` alır ve aşamaları (`Reading`, `AnalyzingWords`, `AnalyzingPunctuation`, `Completed`) bildirir. Parametre verilmezse davranış değişmez.
 - Toplu analiz `BatchAnalysisService` ile yapılır; bilinen hatalar dosyayı atlatır, işlem durmaz.
  
@@ -132,7 +133,9 @@ FileAnalyzer.slnx
 - İşlem sırasında `SetBusy(true)` ile kontroller kilitlenir. `_isBusy` bayrağı ikinci bir analizi engeller ve analiz sürerken form kapatılamaz.
 - Analiz hataları tipine göre yakalanır: `DocumentNotFoundException`, `EmptyDocumentException` ve `UnsupportedFileTypeException` WARN, `FileReadException` ERROR olarak loglanır. Beklenmeyen hatalar global `Application.ThreadException` yakalayıcısına bırakılır.
 - Sonuç tabloları `DataSource` ile doldurulur; sıralama Core'dan geldiği gibi kullanılır.
- 
+- Liste, `DocumentFolderWatcher` ile otomatik yenilenir: `DocumentsChanged` olayı `BeginInvoke` ile UI thread'ine taşınır. Form kapanınca (`FormClosed`) abonelik kaldırılır ve watcher durdurulur; `Dispose` işini oturumun DI scope'u yapar. Klasör yeniden oluşturulursa izleme yeniden başlatılır.
+- `LoadDocuments` yenilemeden önce seçili dosyayı hatırlar ve yeniden seçer.
+
 **Dosya seçimi**
  
 - Analiz edilecek dosya üç yoldan gelir (liste, Gözat, sürükle-bırak) ve hepsi `AnalyzeAsync(filePath)` metoduna gider. Dışarıdan gelen dosyalar (Gözat, sürükle-bırak) önce `AnalyzeExternalFileAsync` içinde `IsSupported` ile kontrol edilir; desteklenmeyen dosyada kullanıcıya desteklenen türler listelenir ve WARN loglanır.
@@ -214,7 +217,7 @@ WinForms projesi:
 - [ ] Adım 9: Bonuslar
   - [x] 9.1 Eski log dosyalarının temizlenmesi
   - [x] 9.2 Excel'e export
-  - [ ] 9.3 FileSystemWatcher ile klasör izleme
+  - [x] 9.3 FileSystemWatcher ile klasör izleme
   - [ ] 9.4 Ayarlar ekranı (FolderBrowserDialog)
   - [ ] 9.5 Çoklu dosya seçimi
 - [ ] Adım 10: README, ekran görüntüleri, teslim
