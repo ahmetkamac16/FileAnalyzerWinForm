@@ -20,6 +20,8 @@ namespace FileAnalyzer.WinForms.Views
         private bool _isBusy;
         private bool _isSyncingScroll;
         private bool _hasComparison;
+        private string? _initialLeftPath;
+        private string? _initialRightPath;
 
         public CompareForm(
             TextComparisonService comparisonService,
@@ -36,6 +38,11 @@ namespace FileAnalyzer.WinForms.Views
             LinkScrolling(rtbRight, rtbLeft);
             UpdateControls();
         }
+        public void SetInitialFiles(string leftPath, string rightPath)
+        {
+            _initialLeftPath = leftPath;
+            _initialRightPath = rightPath;
+        }
 
         // Events
 
@@ -46,6 +53,21 @@ namespace FileAnalyzer.WinForms.Views
                 e.Cancel = true;
                 MessageBox.Show("Please wait until the comparison is finished.", "Comparison in Progress",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+        private async void CompareForm_Shown(object? sender, EventArgs e)
+        {
+            if (_initialLeftPath == null || _initialRightPath == null)
+            {
+                return;
+            }
+
+            await LoadFileAsync(ComparisonSide.Left, _initialLeftPath);
+            await LoadFileAsync(ComparisonSide.Right, _initialRightPath);
+
+            if (btnCompare.Enabled)
+            {
+                await CompareAsync();
             }
         }
 
@@ -84,7 +106,11 @@ namespace FileAnalyzer.WinForms.Views
                 return;
             }
 
-            string filePath = dialog.FileName;
+            await LoadFileAsync(side, dialog.FileName);
+        }
+
+        private async Task LoadFileAsync(ComparisonSide side, string filePath)
+        {
             SetBusy(true, $"Reading {Path.GetFileName(filePath)}...");
 
             try

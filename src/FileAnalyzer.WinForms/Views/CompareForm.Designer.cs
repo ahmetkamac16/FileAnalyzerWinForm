@@ -312,6 +312,7 @@
             StartPosition = FormStartPosition.CenterParent;
             Text = "File Analyzer - Compare Files";
             FormClosing += CompareForm_FormClosing;
+            Shown += CompareForm_Shown;
             pnlHeader.ResumeLayout(false);
             pnlHeader.PerformLayout();
             pnlToolbar.ResumeLayout(false);
