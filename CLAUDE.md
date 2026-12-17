@@ -231,4 +231,4 @@ WinForms projesi:
   - [x] 9.3 FileSystemWatcher ile klasör izleme
   - [x] 9.4 Ayarlar ekranı (FolderBrowserDialog)
   - [x] 9.5 Çoklu dosya seçimi
-- [ ] Adım 10: README, ekran görüntüleri, teslim
+- [x] Adım 10: README, ekran görüntüleri, teslim
