@@ -79,8 +79,9 @@ FileAnalyzer.slnx
 - Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır. Klasör yolu çalışma anında `DocumentFolderService.ChangeFolder` ile değiştirilebilir; servis Singleton olduğu için değişiklik tüm oturumlarda geçerlidir.
 - Doküman klasörü `DocumentFolderWatcher` (Core, `FileSystemWatcher` sarmalayıcısı) ile izlenir. Desteklenen uzantılardaki değişiklikler 500 ms debounce ile tek bir `DocumentsChanged` olayına dönüştürülür. Olay arka plan thread'inde tetiklenir; arayüz UI thread'ine kendisi geçer. Watcher durum tuttuğu için DI'a `Transient` kaydedilir; her kullanan kendi örneğini alır. MailWorker Service de aynı sınıfı kullanacaktır.
 - `DocumentAnalysisService.Analyze` opsiyonel bir `IProgress<AnalysisStage>` alır ve aşamaları (`Reading`, `AnalyzingWords`, `AnalyzingPunctuation`, `Completed`) bildirir. Parametre verilmezse davranış değişmez.
-- Toplu analiz `BatchAnalysisService` ile yapılır; bilinen hatalar dosyayı atlatır, işlem durmaz.
- 
+- Toplu analiz `BatchAnalysisService` ile yapılır; bilinen hatalar dosyayı atlatır (`SkippedDocument`), işlem durmaz. Kelime ve noktalama frekansları birleştirilir. Opsiyonel `IProgress<BatchProgress>` ile her dosyanın başında ve işlem sonunda ilerleme bildirilir.
+- `BatchAnalysisResult.ToCombinedResult(sourceName)` birleşik sonucu bir `AnalysisResult` olarak döndürür; böylece sonuç ekranı ve tüm exporter'lar değişmeden kullanılır. Bu durumda `FilePath` bir dosya yolu değil, sonucun kaynağını tanımlayan addır (örn. `combined_3_documents`). 
+
 ### Dışa aktarma
  
 - Analiz sonuçları `IResultExporter` ile dışa aktarılır. Exporter'lar `ResultExporterBase`'den türer ve yalnızca `WriteFile` metodunu uygular (Template Method). Klasör oluşturma ve dosya sistemi hatalarını `ResultExportException`'a çevirme taban sınıftadır; `TargetPath` her zaman tam dosya yoludur. Yeni bir format için yalnızca yeni bir exporter sınıfı yazılır.
@@ -128,7 +129,8 @@ FileAnalyzer.slnx
 - Dosya türü ComboBox'ı `FileTypeOption.CreateAll(FileReaderFactory.SupportedExtensions)` ile doldurulur; ilk seçenek "All" tüm uzantıları kapsar. Seçili öğe doğrudan `DocumentFolderService.GetDocuments()` metoduna verilir.
 - Doküman listesinde her satırın `Tag` özelliği ilgili `DocumentInfo` nesnesini tutar.
 - Boş klasör ve klasör erişim hataları liste alanındaki `lblEmptyFolder` etiketinde gösterilir (MessageBox kullanılmaz); erişim hataları ERROR olarak loglanır.
- 
+- Toplu analizde `catch` bloğu yoktur; bilinen hatalar `BatchAnalysisService` içinde atlanan dosyalara dönüşür. Atlanan her dosya WARN olarak (exception ile) loglanır ve işlem sonunda kullanıcıya en fazla 10 tanesi anlaşılır nedenleriyle listelenir. Tek dosya başarılı olduysa o dosyanın kendi sonucu, birden fazlaysa birleşik sonuç gösterilir; birleşik sonuç da dışa aktarılabilir.
+
 **Analiz**
  
 - Core senkrondur. Analiz `await Task.Run(() => _analysisService.Analyze(path, progress))` ile arka plana alınır, arayüz donmaz. İlerleme için `Progress<AnalysisStage>` UI thread'inde oluşturulur; böylece raporlar `Invoke` gerekmeden UI thread'ine gelir.
@@ -140,8 +142,9 @@ FileAnalyzer.slnx
 
 **Dosya seçimi**
  
-- Analiz edilecek dosya üç yoldan gelir (liste, Gözat, sürükle-bırak) ve hepsi `AnalyzeAsync(filePath)` metoduna gider. Dışarıdan gelen dosyalar (Gözat, sürükle-bırak) önce `AnalyzeExternalFileAsync` içinde `IsSupported` ile kontrol edilir; desteklenmeyen dosyada kullanıcıya desteklenen türler listelenir ve WARN loglanır.
-- OpenFileDialog filtresi `FileTypeOption.ToFileDialogFilter()` ile üretilir; dialog doküman klasöründe açılır.
+- Analiz edilecek dosyalar üç yoldan gelir (liste, Gözat, sürükle-bırak) ve her biri birden fazla dosya verebilir. Gözat ve sürükle-bırak `AnalyzeExternalFilesAsync`'ten geçer: desteklenmeyen dosyalar `IsSupported` ile ayrılır, kullanıcıya listelenir ve WARN loglanır; diğerlerinin analizine devam edilir. Sürükle-bırakta klasörler yok sayılır.
+- Karar `AnalyzeFilesAsync`'te verilir: tek dosya `AnalyzeAsync`'e, birden fazla dosya `AnalyzeBatchAsync`'e gider. Tek dosyalık akış toplu analizden etkilenmez.
+- Doküman listesi çoklu seçimlidir (`MultiSelect`). Liste yenilendiğinde tüm seçimler korunur. Birden fazla dosya seçiliyken Analyze düğmesinde seçili dosya sayısı görünür.- OpenFileDialog filtresi `FileTypeOption.ToFileDialogFilter()` ile üretilir; dialog doküman klasöründe açılır.
 - Sürükle-bırak olayları üst kaba iletilmediği için `EnableFileDrop(this)` ile formdaki tüm kontrollere bağlanır. `DragDrop` içinde MessageBox gösterilmeden önce `await Task.Yield()` çağrılır; böylece Explorer donmaz.
  
 **Dışa aktarma**
@@ -227,5 +230,5 @@ WinForms projesi:
   - [x] 9.2 Excel'e export
   - [x] 9.3 FileSystemWatcher ile klasör izleme
   - [x] 9.4 Ayarlar ekranı (FolderBrowserDialog)
-  - [ ] 9.5 Çoklu dosya seçimi
+  - [x] 9.5 Çoklu dosya seçimi
 - [ ] Adım 10: README, ekran görüntüleri, teslim

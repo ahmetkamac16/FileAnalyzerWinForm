@@ -30,6 +30,7 @@ partial class MainForm
     {
         btnLogout = new Button();
         pnlHeader = new Panel();
+        btnSettings = new Button();
         lblTitle = new Label();
         pnlToolbar = new Panel();
         btnBrowse = new Button();
@@ -60,7 +61,6 @@ partial class MainForm
         statusMain = new StatusStrip();
         progressAnalysis = new ToolStripProgressBar();
         lblStatus = new ToolStripStatusLabel();
-        btnSettings = new Button();
         pnlHeader.SuspendLayout();
         pnlToolbar.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)splitMain).BeginInit();
@@ -101,6 +101,17 @@ partial class MainForm
         pnlHeader.Name = "pnlHeader";
         pnlHeader.Size = new Size(1084, 56);
         pnlHeader.TabIndex = 1;
+        // 
+        // btnSettings
+        // 
+        btnSettings.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnSettings.Location = new Point(886, 14);
+        btnSettings.Name = "btnSettings";
+        btnSettings.Size = new Size(90, 30);
+        btnSettings.TabIndex = 1;
+        btnSettings.Text = "Settings";
+        btnSettings.UseVisualStyleBackColor = true;
+        btnSettings.Click += btnSettings_Click;
         // 
         // lblTitle
         // 
@@ -218,7 +229,6 @@ partial class MainForm
         lvDocuments.Dock = DockStyle.Fill;
         lvDocuments.FullRowSelect = true;
         lvDocuments.Location = new Point(0, 0);
-        lvDocuments.MultiSelect = false;
         lvDocuments.Name = "lvDocuments";
         lvDocuments.Size = new Size(480, 483);
         lvDocuments.TabIndex = 1;
@@ -432,17 +442,6 @@ partial class MainForm
         lblStatus.Spring = true;
         lblStatus.Text = "Ready";
         lblStatus.TextAlign = ContentAlignment.MiddleLeft;
-        // 
-        // btnSettings
-        // 
-        btnSettings.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        btnSettings.Location = new Point(886, 14);
-        btnSettings.Name = "btnSettings";
-        btnSettings.Size = new Size(90, 30);
-        btnSettings.TabIndex = 1;
-        btnSettings.Text = "Settings";
-        btnSettings.UseVisualStyleBackColor = true;
-        btnSettings.Click += btnSettings_Click;
         // 
         // MainForm
         // 

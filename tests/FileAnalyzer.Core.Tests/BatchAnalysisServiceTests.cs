@@ -78,4 +78,59 @@ public class BatchAnalysisServiceTests : IDisposable
         Assert.Equal(0, batch.TotalWordCount);
         Assert.Empty(batch.CombinedFrequencies);
     }
+
+    [Fact]
+    public void Analyze_MultipleFiles_CombinesPunctuation()
+    {
+        string first = CreateFile("a.txt", "elma, armut.");
+        string second = CreateFile("b.txt", "elma! kiraz, elma");
+
+        BatchAnalysisResult batch = _service.Analyze(new[] { first, second });
+
+        Assert.Equal(
+            new[] { new PunctuationCount(',', 2), new PunctuationCount('!', 1), new PunctuationCount('.', 1) },
+            batch.CombinedPunctuation);
+        Assert.Equal(4, batch.TotalPunctuationCount);
+    }
+
+    [Fact]
+    public void Analyze_WithProgress_ReportsEachFileAndCompletion()
+    {
+        string first = CreateFile("a.txt", "elma");
+        string second = CreateFile("b.txt", "armut");
+        var progress = new RecordingProgress();
+
+        _service.Analyze(new[] { first, second }, progress);
+
+        Assert.Equal(new[]
+        {
+        new BatchProgress(0, 2, first),
+        new BatchProgress(1, 2, second),
+        new BatchProgress(2, 2, null)
+    }, progress.Reports);
+    }
+
+    [Fact]
+    public void ToCombinedResult_UsesCombinedCountsAndSourceName()
+    {
+        string first = CreateFile("a.txt", "elma, armut.");
+        string second = CreateFile("b.txt", "elma! kiraz elma");
+        BatchAnalysisResult batch = _service.Analyze(new[] { first, second });
+
+        AnalysisResult combined = batch.ToCombinedResult("combined_2_documents");
+
+        Assert.Equal("combined_2_documents", combined.FilePath);
+        Assert.Equal(batch.TotalWordCount, combined.Words.TotalWordCount);
+        Assert.Equal(batch.DistinctWordCount, combined.Words.DistinctWordCount);
+        Assert.Equal(batch.CombinedFrequencies, combined.Words.Frequencies);
+        Assert.Equal(batch.CombinedPunctuation, combined.Punctuation);
+        Assert.Equal(new[] { new WordFrequency("elma", 3) }, combined.Words.RepeatedWords);
+    }
+
+    private sealed class RecordingProgress : IProgress<BatchProgress>
+    {
+        public List<BatchProgress> Reports { get; } = new();
+
+        public void Report(BatchProgress value) => Reports.Add(value);
+    }
 }
