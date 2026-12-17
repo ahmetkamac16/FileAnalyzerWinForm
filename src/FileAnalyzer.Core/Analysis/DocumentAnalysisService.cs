@@ -8,31 +8,24 @@ namespace FileAnalyzer.Core.Analysis
 {
     public class DocumentAnalysisService
     {
-        private readonly FileReaderFactory _readerFactory;
+        private readonly DocumentTextReader _textReader;
         private readonly TextAnalyzer _textAnalyzer;
         private readonly PunctuationAnalyzer _punctuationAnalyzer;
 
         public DocumentAnalysisService(
-            FileReaderFactory readerFactory,
+            DocumentTextReader textReader,
             TextAnalyzer textAnalyzer,
             PunctuationAnalyzer punctuationAnalyzer)
         {
-            _readerFactory = readerFactory;
+            _textReader = textReader;
             _textAnalyzer = textAnalyzer;
             _punctuationAnalyzer = punctuationAnalyzer;
         }
 
         public AnalysisResult Analyze(string filePath, IProgress<AnalysisStage>? progress = null)
         {
-            if (!File.Exists(filePath))
-            {
-                throw new DocumentNotFoundException(filePath);
-            }
-
-            IFileReader reader = _readerFactory.GetReader(filePath);
-
             progress?.Report(AnalysisStage.Reading);
-            string text = ReadText(reader, filePath);
+            string text = _textReader.ReadText(filePath);
 
             if (string.IsNullOrWhiteSpace(text))
             {

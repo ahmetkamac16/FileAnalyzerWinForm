@@ -14,6 +14,7 @@ namespace FileAnalyzer.Core.DependencyInjection
             AddImplementationsOf<IResultExporter>(services);
 
             services.AddSingleton<FileReaderFactory>();
+            services.AddSingleton<DocumentTextReader>();
             services.AddSingleton(_ => new TextAnalyzer(StopWords.Default));
             services.AddSingleton<PunctuationAnalyzer>();
             services.AddSingleton<DocumentAnalysisService>();
