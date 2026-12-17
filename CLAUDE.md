@@ -12,6 +12,7 @@ Bu dosya, bu repoda çalışan AI kodlama asistanları için kuralları ve proje
 ## Çalışma şekli
 
 - Kodu geliştirici yazar. Asistan her adımı, ne yapılacağını ve nedenini açıklayarak yönlendirir.
+- Geliştirici isterse testleri veya belirli bir kodu asistan hazırlar; geliştirici ekler, inceler, derler ve çalıştırır.
 - Geliştirici yazılan her satırı açıklayabilmelidir. Bu yüzden akıllıca değil, anlaşılır kod tercih et ve açık olmayan kararları gerekçesiyle anlat.
 - İşi küçük, her biri derlenebilir ve test edilebilir adımlara böl. Bir adım tamamlanıp geliştirici onaylamadan sonrakine geçme.
 - Proje, klasör ve dosya oluşturma, referans ve NuGet paketi ekleme Visual Studio arayüzünden yapılır. Talimatları VS arayüzüne göre ver (örn. "projeye sağ tık → Add → New Folder"). Terminal yalnızca git komutları için kullanılır.
@@ -48,15 +49,15 @@ Bu dosya, bu repoda çalışan AI kodlama asistanları için kuralları ve proje
 
 ## Tanım
 
-FileAnalyzer, yapılandırılmış bir doküman klasöründeki metin tabanlı dosyaları (`.txt`, `.docx`, `.pdf`, `.xlsx`) analiz edip kelime ve noktalama istatistiklerini raporlayan bir .NET 10 uygulamasıdır. İş mantığı `FileAnalyzer.Core` class library'sindedir ve iki arayüz tarafından kullanılır: bir konsol uygulaması ve bir Windows Forms uygulaması. Core ileride MailWorker Service projesinde de aynen kullanılacaktır.
+FileAnalyzer, yapılandırılmış bir doküman klasöründeki metin tabanlı dosyaları (`.txt`, `.docx`, `.pdf`, `.xlsx`) analiz edip kelime ve noktalama istatistiklerini raporlayan ve aynı türdeki iki dosyanın metnini satır satır karşılaştıran bir .NET 10 uygulamasıdır. İş mantığı `FileAnalyzer.Core` class library'sindedir ve iki arayüz tarafından kullanılır: bir konsol uygulaması ve bir Windows Forms uygulaması. Core ileride MailWorker Service projesinde de aynen kullanılacaktır.
 
 ## Solution yapısı
 
 ```
 FileAnalyzer.slnx
-├── src/FileAnalyzer.Core/          Class library (net10.0): okuyucular, analiz, dışa aktarma, kimlik doğrulama, modeller, exception'lar, servisler
+├── src/FileAnalyzer.Core/          Class library (net10.0): okuyucular, analiz, metin karşılaştırma (TextComparison/, DiffPlex), dışa aktarma, kimlik doğrulama, modeller, exception'lar, servisler
 ├── src/FileAnalyzer.ConsoleApp/    Konsol arayüzü: giriş noktası, menüler, konsol raporlama, logging kurulumu
-├── src/FileAnalyzer.WinForms/      WinForms arayüzü (net10.0-windows): Program.cs (host), Logging/, Presentation/, Views/
+├── src/FileAnalyzer.WinForms/      WinForms arayüzü (net10.0-windows): Program.cs (host), Logging/, Presentation/, Settings/, Views/ (LoginForm, MainForm, SettingsForm, CompareForm)
 ├── tests/FileAnalyzer.Core.Tests/  Core için xUnit testleri
 └── Directory.Build.props           Ortak ayarlar (LangVersion, ImplicitUsings, Nullable)
 ```
@@ -74,6 +75,7 @@ FileAnalyzer.slnx
  
 - **Yeni dosya türü** (örn. `.csv`, `.rtf`) eklemek yalnızca yeni bir `IFileReader` sınıfı yazmayı gerektirmelidir. Desteklenen uzantılar, uzantı menüsü, ComboBox, OpenFileDialog filtresi ve sürükle-bırak kontrolü kayıtlı okuyuculardan üretilir, elle yazılmaz. Mevcut okuyucular: `.docx`, `.pdf`, `.txt`, `.xlsx`. Desteklenen uzantılar alfabetik sıralanır.
 - Bir dosyanın desteklenip desteklenmediği `FileReaderFactory.IsSupported` ile sorulur. Arayüzde uzantı karşılaştırması yapılmaz.
+- Dosyadan metin okuma `DocumentTextReader` ile yapılır: varlık kontrolü, okuyucu seçimi, Unicode FormC ve satır sonlarının `\n`'e çevrilmesi, hataların `DocumentNotFoundException` / `FileReadException`'a çevrilmesi. `DocumentAnalysisService` ve `TextComparisonService` bunu kullanır; okuma kodu başka yerde tekrar yazılmaz. Boş metin burada hata değildir; hata olup olmadığına kullanan servis karar verir (analiz için `EmptyDocumentException`).
 - Okuma, analiz ve gösterme ayrı sınıflardadır (`IFileReader` → `TextAnalyzer` / `PunctuationAnalyzer` → reporter / form).
 - Analiz sonuçları değişmez (`record`) tiplerdir; analizörler ortak bir nesneyi değiştirmez, sonuç döndürür.
 - Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır. Klasör yolu çalışma anında `DocumentFolderService.ChangeFolder` ile değiştirilebilir; servis Singleton olduğu için değişiklik tüm oturumlarda geçerlidir.
@@ -88,6 +90,14 @@ FileAnalyzer.slnx
 - Mevcut formatlar: JSON, CSV (UTF-8 BOM) ve Excel (`XlsxResultExporter`; Summary, Words ve Punctuation sayfaları, sayılar sayısal hücre olarak).
 - `Export(result, outputFolder)` dosyayı verilen klasöre `ExportFileName.Create` ile üretilen otomatik adla yazar (ConsoleApp, klasör `FileAnalyzer:ExportFolder` ayarından). `ExportToFile(result, filePath)` dosyayı verilen tam yola yazar (WinForms, SaveFileDialog).
  
+### Metin karşılaştırma
+
+- İki dosyanın metni satır satır karşılaştırılır; değişen satırlarda fark karakter düzeyinde gösterilir. Yalnızca aynı uzantıdaki dosyalar karşılaştırılır (`TextComparisonService.AreSameFileType`, büyük-küçük harf duyarsız). Arayüz bu kuralı ayrıca yazmaz, bu metodu kullanır.
+- Fark hesaplama DiffPlex ile yapılır ve DiffPlex yalnızca `TextDiffer` içinde kullanılır. WinForms ve testler DiffPlex tiplerini görmez; Core'un kendi modelleri (`DiffLine`, `DiffSegment`, `DiffLineType`, `TextComparisonResult`) kullanılır.
+- `TextComparisonResult`'ta sol ve sağ satır listeleri her zaman aynı uzunluktadır; karşılığı olmayan satırın karşısına `DiffLineType.Empty` konur. Aynı konumda silinen ve eklenen satırlar eşleştirilip `Modified` olur.
+- `TextComparisonService.Load` dosyayı bir kez okuyup `LoadedDocument` döndürür; `Compare` dosyaya tekrar dokunmaz, yüklenmiş metinlerle çalışır. Okuma hataları `TextComparisonException` ile sarılır (`Side`: hangi taraf); farklı uzantılar `FileTypeMismatchException` verir.
+- Dosya içerikleri loglanmaz; yalnızca dosya adı/yolu, benzerlik oranı ve satır sayıları loglanır.
+
 ### Ayarlar ve loglama
  
 - Ayarlar `appsettings.json` dosyasından `Microsoft.Extensions.Configuration` ve Options pattern ile okunur.
@@ -115,8 +125,8 @@ FileAnalyzer.slnx
 - Formlar bağımlılıklarını constructor'dan alır, `new` ile oluşturmaz. Formlar DI'a `Transient` kaydedilir.
 - Uygulama akışını `Program.cs` yönetir: her oturum ayrı bir DI scope'unda çalışır (LoginForm → MainForm). Logout, MainForm'daki `LogoutRequested` özelliğiyle bildirilir ve yeni bir LoginForm açılır. Formlar birbirini oluşturmaz.
 - Auth servisleri ve kullanıcı dosyası yolu (`Users/users.txt`) WinForms `Program.cs`'te kaydedilir; ConsoleApp kimlik doğrulama kullanmaz.
-- Form dosyaları `Views/` altındadır; namespace `FileAnalyzer.WinForms.Views`. Görünüme özel yardımcılar (`FileTypeOption`, `DisplayFormatter`) `Presentation/` altındadır; iş mantığı içermez, Core'dan gelen veriyi gösterime hazırlar.
-- Bir form başka bir formu açacaksa formu `new` ile değil, DI'a kaydedilmiş bir factory (`Func<SettingsForm>`) ile alır.
+- Form dosyaları `Views/` altındadır; namespace `FileAnalyzer.WinForms.Views`. Görünüme özel yardımcılar (`FileTypeOption`, `DisplayFormatter`, `DiffRtfBuilder`, `RichTextBoxScroll`) `Presentation/` altındadır; iş mantığı içermez, Core'dan gelen veriyi gösterime hazırlar.
+- Bir form başka bir formu açacaksa formu `new` ile değil, DI'a kaydedilmiş bir factory (`Func<SettingsForm>`, `Func<CompareForm>`) ile alır.
 
 **Olaylar ve hata yönetimi**
  
@@ -144,7 +154,8 @@ FileAnalyzer.slnx
  
 - Analiz edilecek dosyalar üç yoldan gelir (liste, Gözat, sürükle-bırak) ve her biri birden fazla dosya verebilir. Gözat ve sürükle-bırak `AnalyzeExternalFilesAsync`'ten geçer: desteklenmeyen dosyalar `IsSupported` ile ayrılır, kullanıcıya listelenir ve WARN loglanır; diğerlerinin analizine devam edilir. Sürükle-bırakta klasörler yok sayılır.
 - Karar `AnalyzeFilesAsync`'te verilir: tek dosya `AnalyzeAsync`'e, birden fazla dosya `AnalyzeBatchAsync`'e gider. Tek dosyalık akış toplu analizden etkilenmez.
-- Doküman listesi çoklu seçimlidir (`MultiSelect`). Liste yenilendiğinde tüm seçimler korunur. Birden fazla dosya seçiliyken Analyze düğmesinde seçili dosya sayısı görünür.- OpenFileDialog filtresi `FileTypeOption.ToFileDialogFilter()` ile üretilir; dialog doküman klasöründe açılır.
+- Doküman listesi çoklu seçimlidir (`MultiSelect`). Liste yenilendiğinde tüm seçimler korunur. Birden fazla dosya seçiliyken Analyze düğmesinde seçili dosya sayısı görünür.
+- OpenFileDialog filtresi `FileTypeOption.ToFileDialogFilter()` ile üretilir; dialog doküman klasöründe açılır.
 - Sürükle-bırak olayları üst kaba iletilmediği için `EnableFileDrop(this)` ile formdaki tüm kontrollere bağlanır. `DragDrop` içinde MessageBox gösterilmeden önce `await Task.Yield()` çağrılır; böylece Explorer donmaz.
  
 **Dışa aktarma**
@@ -152,6 +163,14 @@ FileAnalyzer.slnx
 - SaveFileDialog filtresi `FormatName`'e göre sıralanmış exporter'lardan üretilir. Dialog `ExportFolder` klasöründe, `ExportFileName.Create` ile üretilen önerilen adla açılır.
 - Kullanıcı tanınan bir uzantı yazdıysa o uzantının formatı, yazmadıysa seçili filtrenin formatı kullanılır; böylece üzerine yazma uyarısı her zaman gerçekten yazılan dosya için gösterilir.
 - Dışa aktarılan sonuç, ekranda gösterilen sonuçtur (`_lastResult`). Başarılı export INFO, başarısız export ERROR olarak loglanır.
+
+**Karşılaştırma**
+
+- `CompareForm` modal açılır. MainForm'daki `btnCompareFiles`, ana ekranda aynı türde tam 2 dosya seçiliyse bunları `SetInitialFiles` ile verir; form `Shown` olayında dosyaları yükler ve karşılaştırmayı kendiliğinden yapar. Diğer durumlarda form boş açılır.
+- Formun durumu `_left`, `_right`, `_isBusy` ve `_hasComparison` alanlarıdır; buton kuralları yalnızca `UpdateControls` içindedir. Bir taraf değişince eski renkler ve özet temizlenir (`ShowPlainTexts`). Switch, karşılaştırma yapılmışsa dosyaları tekrar okumadan yeniden karşılaştırır.
+- Okuma ve karşılaştırma `Task.Run` ile arka planda yapılır. Renkli gösterim `DiffRtfBuilder` ile tek seferde RTF olarak oluşturulur ve `RichTextBox.Rtf`'e atanır; satır satır seçip boyama yapılmaz. RTF'de `\`, `{`, `}` kaçışlanır, ASCII dışı karakterler `\uN?` ile yazılır.
+- İki `RichTextBox` birlikte kayar (`RichTextBoxScroll`, `EM_GETSCROLLPOS` / `EM_SETSCROLLPOS`); eşitleme sırasında tekrar girişi `_isSyncingScroll` engeller. Karşılaştırma sürerken form kapatılamaz.
+- Yükleme başarısı ve karşılaştırma sonucu INFO, okuma hatası ve tür uyuşmazlığı WARN olarak loglanır.
 
 **Ayarlar**
 
@@ -177,6 +196,12 @@ FileAnalyzer.slnx
 - Kelime frekansları önce sayıya göre azalan, eşitlikte Türkçe alfabetik sıralanır.
 - "Tekrar eden kelime", sayısı birden büyük olan kelimedir.
 - Noktalama işareti, `char.IsPunctuation` için true dönen her karakterdir.
+
+## Karşılaştırma kuralları
+
+- Benzerlik: `2 × eşleşen karakter / (sol + sağ karakter)`. Satır sonu yalnızca birebir aynı satırlarda eşleşmiş sayılır; değişen satırlarda yalnızca değişmeyen karakterler eşleşmiş sayılır. Aynı metin %100, ortak karakteri olmayan metin %0'dır.
+- Boşluk ve harf büyüklüğü fark sayılır (`ignoreWhitespace: false`, `ignoreCase: false`). Satır sonu farkları (`\r\n` / `\n`) okuma sırasında normalize edildiği için fark sayılmaz.
+- Boş bir dosya karşılaştırılabilir; diğer taraftaki her satır eklenmiş veya değişmiş görünür.
 
 ## Hata yönetimi
 
@@ -232,3 +257,13 @@ WinForms projesi:
   - [x] 9.4 Ayarlar ekranı (FolderBrowserDialog)
   - [x] 9.5 Çoklu dosya seçimi
 - [x] Adım 10: README, ekran görüntüleri, teslim
+
+Ek özellikler:
+
+- [x] Metin karşılaştırma (`feature/text-compare`)
+  - [x] `DocumentTextReader`'ın ayrılması
+  - [x] DiffPlex ile `TextDiffer` ve fark modelleri
+  - [x] `TextComparisonService` ve exception'lar
+  - [x] CompareForm (tasarım, yükleme, renkli gösterim, birlikte kaydırma, Switch, Clear)
+  - [x] MainForm'da Compare... butonu
+  - [x] Senaryo testleri (toplam 159 test), README ve CLAUDE.md
