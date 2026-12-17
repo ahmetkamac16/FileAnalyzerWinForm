@@ -3,6 +3,7 @@ using FileAnalyzer.Core.Documents;
 using FileAnalyzer.Core.Export;
 using FileAnalyzer.Core.Readers;
 using Microsoft.Extensions.DependencyInjection;
+using FileAnalyzer.Core.TextComparison;
 
 namespace FileAnalyzer.Core.DependencyInjection
 {
@@ -19,6 +20,8 @@ namespace FileAnalyzer.Core.DependencyInjection
             services.AddSingleton<PunctuationAnalyzer>();
             services.AddSingleton<DocumentAnalysisService>();
             services.AddSingleton<BatchAnalysisService>();
+            services.AddSingleton<TextDiffer>();
+            services.AddSingleton<TextComparisonService>();
             services.AddTransient(_ => new DocumentFolderWatcher(TimeSpan.FromMilliseconds(500)));
 
             return services;
