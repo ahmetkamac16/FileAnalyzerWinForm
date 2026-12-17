@@ -14,8 +14,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Serilog;
-using FileAnalyzer.WinForms.Settings;
-using Microsoft.Extensions.Configuration;
 
 namespace FileAnalyzer.WinForms
 {
@@ -100,8 +98,11 @@ namespace FileAnalyzer.WinForms
             builder.Services.AddTransient<LoginForm>();
             builder.Services.AddTransient<MainForm>();
             builder.Services.AddTransient<SettingsForm>();
-            
+            builder.Services.AddTransient<CompareForm>();
+
             builder.Services.AddTransient<Func<SettingsForm>>(services => () => services.GetRequiredService<SettingsForm>());
+            builder.Services.AddTransient<Func<SettingsForm>>(services => () => services.GetRequiredService<SettingsForm>());
+            builder.Services.AddTransient<Func<CompareForm>>(services => () => services.GetRequiredService<CompareForm>());
 
             return builder.Build();
         }

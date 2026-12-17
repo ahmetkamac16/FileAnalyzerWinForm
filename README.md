@@ -1,6 +1,6 @@
 # FileAnalyzer
 
-FileAnalyzer analyzes text-based documents (`.txt`, `.docx`, `.pdf`, `.xlsx`) and reports word and punctuation statistics. It is a .NET 10 solution with two front ends that share the same business logic:
+FileAnalyzer analyzes text-based documents (`.txt`, `.docx`, `.pdf`, `.xlsx`), reports word and punctuation statistics, and compares two documents line by line. It is a .NET 10 solution with two front ends that share the same business logic:
 
 - **FileAnalyzer.WinForms**: a Windows Forms desktop application (the main application of this repository)
 - **FileAnalyzer.ConsoleApp**: the original console application
@@ -19,6 +19,7 @@ All reading and analysis code lives in a separate class library, **FileAnalyzer.
 - [Configuration](#configuration)
 - [Files created at runtime](#files-created-at-runtime)
 - [Analysis rules](#analysis-rules)
+- [Comparison rules](#comparison-rules)
 - [Extending the application](#extending-the-application)
 - [Tests](#tests)
 - [Known limitations](#known-limitations)
@@ -61,6 +62,17 @@ Documents can be chosen in three ways, and each way supports **multiple files**:
 - Results (single or combined) can be exported with a **Save As** dialog as **JSON**, **CSV** or **Excel** (`.xlsx` with Summary, Words and Punctuation sheets).
 - The dialog opens in the configured export folder with a suggested file name.
 
+### Compare files
+
+- **Compare...** opens a separate window that shows two documents side by side, similar to online text comparison tools.
+- Each side has an **Open file...** button; the full text of the selected file is shown. Any supported type can be compared, but **both files must have the same type** (`.pdf` with `.pdf`, `.docx` with `.docx`, ...). After one side is chosen, the dialog for the other side is filtered to the same type.
+- **Compare!** highlights the differences with line numbers:
+  - lines only in the left file in red, lines only in the right file in green, with an empty placeholder on the other side so that matching lines stay aligned
+  - changed lines on both sides, with the changed characters in a stronger color
+- A summary shows the **similarity** and the number of changed, added and removed lines, for example `86.5% similar · 1 changed · 0 added · 0 removed`.
+- Both text boxes **scroll together**. **Switch texts** swaps the sides, **Clear all** starts over.
+- If exactly two files of the same type are selected in the main window, the comparison window opens with them and compares them immediately.
+
 ### Settings
 
 - The **Settings** screen lets the user change the documents folder with a folder browser.
@@ -79,6 +91,10 @@ Documents can be chosen in three ways, and each way supports **multiple files**:
 - Log files older than a configurable number of days are deleted on startup.
 
 ## Screenshots
+
+**Compare files**
+
+![Compare files](docs/screenshots/compare.png)
 
 | Sign-in | Batch analysis |
 |---|---|
@@ -110,10 +126,12 @@ Documents can be chosen in three ways, and each way supports **multiple files**:
 FileAnalyzer.slnx
 ├── src/
 │   ├── FileAnalyzer.Core/          Class library (net10.0), no UI dependencies
-│   │   ├── Readers/                IFileReader, Txt/Docx/Pdf/XlsxFileReader, FileReaderFactory
+│   │   ├── Readers/                IFileReader, Txt/Docx/Pdf/XlsxFileReader, FileReaderFactory,
+│   │   │                           DocumentTextReader
 │   │   ├── Analysis/               TextAnalyzer, PunctuationAnalyzer, StopWords,
 │   │   │                           DocumentAnalysisService, BatchAnalysisService
 │   │   ├── Documents/              DocumentFolderService, DocumentFolderWatcher
+│   │   ├── TextComparison/         TextDiffer (DiffPlex), TextComparisonService, diff models
 │   │   ├── Export/                 IResultExporter, ResultExporterBase, JSON / CSV / Excel exporters
 │   │   ├── Authentication/         AuthService, PasswordHasher, TxtUserRepository
 │   │   ├── Models/                 Immutable result types (records)
@@ -121,8 +139,8 @@ FileAnalyzer.slnx
 │   │   └── DependencyInjection/    AddFileAnalyzerCore()
 │   ├── FileAnalyzer.WinForms/      Windows Forms UI (net10.0-windows)
 │   │   ├── Program.cs              Composition root: configuration, DI, Serilog, global error handlers
-│   │   ├── Views/                  LoginForm, MainForm, SettingsForm
-│   │   ├── Presentation/           Display helpers (file type options, formatting)
+│   │   ├── Views/                  LoginForm, MainForm, SettingsForm, CompareForm
+│   │   ├── Presentation/           Display helpers (file type options, formatting, diff rendering)
 │   │   ├── Settings/               UserSettingsStore
 │   │   └── Logging/                Serilog setup
 │   └── FileAnalyzer.ConsoleApp/    Console UI
@@ -135,6 +153,7 @@ Key design decisions:
 - **Core does not know about any UI.** It returns data and throws meaningful exceptions; the applications decide how to show them. Dependencies only point towards Core: `WinForms → Core`, `ConsoleApp → Core`, `Tests → Core`.
 - **Forms contain no reading or analysis logic.** They call Core services, which they receive through constructor injection (`Microsoft.Extensions.DependencyInjection`).
 - **Extensible by adding classes.** File readers and exporters are discovered by assembly scanning. The file type list, dialog filters, drag-and-drop check and export formats are all generated from them; nothing is hard-coded in the UI.
+- **Third-party libraries stay behind Core types.** The comparison uses [DiffPlex](https://github.com/mmanela/diffplex) (MIT), but only inside `TextDiffer`; the UI works with Core's own `DiffLine` / `TextComparisonResult` models.
 - **Core stays synchronous.** The UI moves long work to the background with `Task.Run` and receives progress through `IProgress<T>`.
 - **Errors are handled at the UI boundary** by exception type; global handlers catch anything unexpected so the application keeps running.
 
@@ -210,6 +229,14 @@ All of these are created next to the executable (for example `src/FileAnalyzer.W
 - A punctuation mark is any character for which `char.IsPunctuation` returns true.
 - From Excel files only non-empty text cells are read; numbers and dates are ignored.
 
+## Comparison rules
+
+- Only files with the same extension are compared (case-insensitive, so `.TXT` and `.txt` match).
+- Text is read with the same readers as the analysis. Line endings are normalized, so a file saved with Windows line endings matches the same text saved with Unix line endings.
+- Files are compared line by line; in changed lines the differences are highlighted character by character. Spaces and letter case count as differences.
+- Similarity is `2 × matching characters / (left characters + right characters)`. A line break counts as a matching character only when the whole line is identical. Identical files are 100% similar, files with nothing in common 0%.
+- An empty file can be compared; every line on the other side is then shown as added or removed.
+
 ## Extending the application
 
 **A new file type** only needs a new reader class in `FileAnalyzer.Core/Readers`:
@@ -229,13 +256,14 @@ It is registered automatically and appears in the file type list, the Browse fil
 
 ## Tests
 
-`FileAnalyzer.Core.Tests` contains **122 xUnit tests** for the Core library, including:
+`FileAnalyzer.Core.Tests` contains **159 xUnit tests** for the Core library, including:
 
 - text and punctuation analysis rules
 - all file readers (files are generated during the test)
 - single and batch analysis, progress reporting and skipped files
 - the documents folder service and the folder watcher (debounce, ignored extensions, stop)
 - JSON, CSV and Excel exporters
+- text comparison: line and character differences, similarity, `.txt` / `.docx` / `.pdf` / `.xlsx` pairs, swapped sides, empty and unreadable files
 - authentication (password hashing with a known PBKDF2 test vector, user repository, sign-in rules)
 - dependency injection registration
 
@@ -250,7 +278,9 @@ The Windows Forms UI is tested manually.
 - `.txt` files are read as UTF-8; files saved with a legacy encoding (for example Windows-1254) may show wrong Turkish characters.
 - Scanned PDFs without a text layer contain no readable text (no OCR).
 - User accounts are stored in a local text file; there is no database.
+- The similarity percentage uses its own formula, so it can differ slightly from online comparison tools.
+- In the comparison window only the text of a changed line is colored, not the full width of the row.
 
 ## AI assistance
 
-AI tools were used during development as a guide; every line of code was written and reviewed by the developer. The rules and project knowledge given to the AI assistant are kept up to date in [`CLAUDE.md`](CLAUDE.md).
+An AI assistant was used during development: it proposed the design and the code step by step, and the developer added, reviewed, built and tested every change in Visual Studio. The rules and project knowledge given to the AI assistant are kept up to date in [`CLAUDE.md`](CLAUDE.md).

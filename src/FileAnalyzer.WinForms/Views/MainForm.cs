@@ -10,6 +10,7 @@ using FileAnalyzer.Core.Export;
 using FileAnalyzer.Core.Options;
 using Microsoft.Extensions.Options;
 using FileAnalyzer.WinForms.Settings;
+using FileAnalyzer.Core.TextComparison;
 
 namespace FileAnalyzer.WinForms.Views
 {
@@ -28,6 +29,7 @@ namespace FileAnalyzer.WinForms.Views
         private AnalysisResult? _lastResult;
         private readonly UserSettingsStore _userSettingsStore;
         private readonly Func<SettingsForm> _createSettingsForm;
+        private readonly Func<CompareForm> _createCompareForm;
 
         public MainForm(
             FileReaderFactory readerFactory,
@@ -38,6 +40,7 @@ namespace FileAnalyzer.WinForms.Views
             IEnumerable<IResultExporter> exporters,
             UserSettingsStore userSettingsStore,
             Func<SettingsForm> createSettingsForm,
+            Func<CompareForm> createCompareForm,
             IOptions<FileAnalyzerOptions> options,
             ILogger<MainForm> logger)
         {
@@ -51,6 +54,7 @@ namespace FileAnalyzer.WinForms.Views
             _exporters = exporters.OrderBy(exporter => exporter.FormatName).ToList();
             _userSettingsStore = userSettingsStore;
             _createSettingsForm = createSettingsForm;
+            _createCompareForm = createCompareForm;
             _exportFolder = options.Value.ExportFolder;
             _logger = logger;
 
@@ -183,6 +187,20 @@ namespace FileAnalyzer.WinForms.Views
             }
 
             ChangeDocumentsFolder(settingsForm.DocumentsFolder);
+        }
+
+        private void btnCompareFiles_Click(object? sender, EventArgs e)
+        {
+            using CompareForm compareForm = _createCompareForm();
+            IReadOnlyList<DocumentInfo> selected = GetSelectedDocuments();
+
+            if (selected.Count == 2
+                && TextComparisonService.AreSameFileType(selected[0].FullPath, selected[1].FullPath))
+            {
+                compareForm.SetInitialFiles(selected[0].FullPath, selected[1].FullPath);
+            }
+
+            compareForm.ShowDialog(this);
         }
 
         // Document List
@@ -545,6 +563,7 @@ namespace FileAnalyzer.WinForms.Views
             btnAnalyze.Enabled = !_isBusy && selectedCount > 0;
             btnAnalyze.Text = selectedCount > 1 ? $"Analyze ({selectedCount})" : "Analyze";
             btnExport.Enabled = !_isBusy && _lastResult != null;
+            btnCompareFiles.Enabled = !_isBusy;
         }
 
         private static void ShowWarning(string message) =>

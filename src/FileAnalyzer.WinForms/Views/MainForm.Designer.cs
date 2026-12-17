@@ -45,6 +45,7 @@ partial class MainForm
         colSize = new ColumnHeader();
         colModified = new ColumnHeader();
         pnlDocumentActions = new Panel();
+        btnCompareFiles = new Button();
         btnAnalyze = new Button();
         tlpResults = new TableLayoutPanel();
         grpRepeatedWords = new GroupBox();
@@ -255,12 +256,24 @@ partial class MainForm
         // 
         // pnlDocumentActions
         // 
+        pnlDocumentActions.Controls.Add(btnCompareFiles);
         pnlDocumentActions.Controls.Add(btnAnalyze);
         pnlDocumentActions.Dock = DockStyle.Bottom;
         pnlDocumentActions.Location = new Point(0, 483);
         pnlDocumentActions.Name = "pnlDocumentActions";
         pnlDocumentActions.Size = new Size(480, 48);
         pnlDocumentActions.TabIndex = 0;
+        // 
+        // btnCompareFiles
+        // 
+        btnCompareFiles.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnCompareFiles.Location = new Point(262, 6);
+        btnCompareFiles.Name = "btnCompareFiles";
+        btnCompareFiles.Size = new Size(100, 30);
+        btnCompareFiles.TabIndex = 1;
+        btnCompareFiles.Text = "Compare...";
+        btnCompareFiles.UseVisualStyleBackColor = true;
+        btnCompareFiles.Click += btnCompareFiles_Click;
         // 
         // btnAnalyze
         // 
@@ -519,4 +532,5 @@ partial class MainForm
     private Panel pnlResultActions;
     private Button btnExport;
     private Button btnSettings;
+    private Button btnCompareFiles;
 }

@@ -21,5 +21,7 @@
         }
 
         public static string FormatDate(DateTime date) => date.ToString("yyyy-MM-dd HH:mm");
+
+        public static string FormatPercent(double ratio) => $"{ratio * 100:0.#}%";
     }
 }
