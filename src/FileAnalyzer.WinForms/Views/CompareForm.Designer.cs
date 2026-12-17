@@ -28,13 +28,14 @@
         /// </summary>
         private void InitializeComponent()
         {
+            components = new System.ComponentModel.Container();
             pnlHeader = new Panel();
             lblTitle = new Label();
             pnlToolbar = new Panel();
-            btnCompare = new Button();
-            btnSwitch = new Button();
-            btnClear = new Button();
             lblSummary = new Label();
+            btnClear = new Button();
+            btnSwitch = new Button();
+            btnCompare = new Button();
             statusCompare = new StatusStrip();
             progressCompare = new ToolStripProgressBar();
             lblStatus = new ToolStripStatusLabel();
@@ -42,13 +43,14 @@
             btnClose = new Button();
             tlpFiles = new TableLayoutPanel();
             pnlLeftHeader = new Panel();
-            btnOpenLeft = new Button();
             lblLeftFile = new Label();
+            btnOpenLeft = new Button();
             pnlRightHeader = new Panel();
-            btnOpenRight = new Button();
             lblRightFile = new Label();
+            btnOpenRight = new Button();
             rtbLeft = new RichTextBox();
             rtbRight = new RichTextBox();
+            toolTip = new ToolTip(components);
             pnlHeader.SuspendLayout();
             pnlToolbar.SuspendLayout();
             statusCompare.SuspendLayout();
@@ -91,34 +93,6 @@
             pnlToolbar.Size = new Size(1084, 52);
             pnlToolbar.TabIndex = 1;
             // 
-            // btnCompare
-            // 
-            btnCompare.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold, GraphicsUnit.Point, 162);
-            btnCompare.Location = new Point(16, 11);
-            btnCompare.Name = "btnCompare";
-            btnCompare.Size = new Size(100, 30);
-            btnCompare.TabIndex = 0;
-            btnCompare.Text = "Compare!";
-            btnCompare.UseVisualStyleBackColor = true;
-            // 
-            // btnSwitch
-            // 
-            btnSwitch.Location = new Point(124, 11);
-            btnSwitch.Name = "btnSwitch";
-            btnSwitch.Size = new Size(110, 30);
-            btnSwitch.TabIndex = 1;
-            btnSwitch.Text = "Switch texts";
-            btnSwitch.UseVisualStyleBackColor = true;
-            // 
-            // btnClear
-            // 
-            btnClear.Location = new Point(242, 11);
-            btnClear.Name = "btnClear";
-            btnClear.Size = new Size(90, 30);
-            btnClear.TabIndex = 2;
-            btnClear.Text = "Clear all";
-            btnClear.UseVisualStyleBackColor = true;
-            // 
             // lblSummary
             // 
             lblSummary.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -128,6 +102,37 @@
             lblSummary.Size = new Size(500, 30);
             lblSummary.TabIndex = 3;
             lblSummary.TextAlign = ContentAlignment.MiddleRight;
+            // 
+            // btnClear
+            // 
+            btnClear.Location = new Point(242, 11);
+            btnClear.Name = "btnClear";
+            btnClear.Size = new Size(90, 30);
+            btnClear.TabIndex = 2;
+            btnClear.Text = "Clear all";
+            btnClear.UseVisualStyleBackColor = true;
+            btnClear.Click += btnClear_Click;
+            // 
+            // btnSwitch
+            // 
+            btnSwitch.Location = new Point(124, 11);
+            btnSwitch.Name = "btnSwitch";
+            btnSwitch.Size = new Size(110, 30);
+            btnSwitch.TabIndex = 1;
+            btnSwitch.Text = "Switch texts";
+            btnSwitch.UseVisualStyleBackColor = true;
+            btnSwitch.Click += btnSwitch_Click;
+            // 
+            // btnCompare
+            // 
+            btnCompare.Font = new Font("Segoe UI", 9.75F, FontStyle.Bold, GraphicsUnit.Point, 162);
+            btnCompare.Location = new Point(16, 11);
+            btnCompare.Name = "btnCompare";
+            btnCompare.Size = new Size(100, 30);
+            btnCompare.TabIndex = 0;
+            btnCompare.Text = "Compare!";
+            btnCompare.UseVisualStyleBackColor = true;
+            btnCompare.Click += btnCompare_Click;
             // 
             // statusCompare
             // 
@@ -202,16 +207,6 @@
             pnlLeftHeader.Size = new Size(528, 38);
             pnlLeftHeader.TabIndex = 0;
             // 
-            // btnOpenLeft
-            // 
-            btnOpenLeft.Dock = DockStyle.Right;
-            btnOpenLeft.Location = new Point(418, 0);
-            btnOpenLeft.Name = "btnOpenLeft";
-            btnOpenLeft.Size = new Size(110, 38);
-            btnOpenLeft.TabIndex = 0;
-            btnOpenLeft.Text = "Open file...";
-            btnOpenLeft.UseVisualStyleBackColor = true;
-            // 
             // lblLeftFile
             // 
             lblLeftFile.AutoEllipsis = true;
@@ -224,6 +219,17 @@
             lblLeftFile.Text = "No file selected";
             lblLeftFile.TextAlign = ContentAlignment.MiddleLeft;
             // 
+            // btnOpenLeft
+            // 
+            btnOpenLeft.Dock = DockStyle.Right;
+            btnOpenLeft.Location = new Point(418, 0);
+            btnOpenLeft.Name = "btnOpenLeft";
+            btnOpenLeft.Size = new Size(110, 38);
+            btnOpenLeft.TabIndex = 0;
+            btnOpenLeft.Text = "Open file...";
+            btnOpenLeft.UseVisualStyleBackColor = true;
+            btnOpenLeft.Click += btnOpenLeft_Click;
+            // 
             // pnlRightHeader
             // 
             pnlRightHeader.Controls.Add(lblRightFile);
@@ -233,16 +239,6 @@
             pnlRightHeader.Name = "pnlRightHeader";
             pnlRightHeader.Size = new Size(528, 38);
             pnlRightHeader.TabIndex = 1;
-            // 
-            // btnOpenRight
-            // 
-            btnOpenRight.Dock = DockStyle.Right;
-            btnOpenRight.Location = new Point(418, 0);
-            btnOpenRight.Name = "btnOpenRight";
-            btnOpenRight.Size = new Size(110, 38);
-            btnOpenRight.TabIndex = 0;
-            btnOpenRight.Text = "Open file...";
-            btnOpenRight.UseVisualStyleBackColor = true;
             // 
             // lblRightFile
             // 
@@ -255,6 +251,17 @@
             lblRightFile.TabIndex = 1;
             lblRightFile.Text = "No file selected";
             lblRightFile.TextAlign = ContentAlignment.MiddleLeft;
+            // 
+            // btnOpenRight
+            // 
+            btnOpenRight.Dock = DockStyle.Right;
+            btnOpenRight.Location = new Point(418, 0);
+            btnOpenRight.Name = "btnOpenRight";
+            btnOpenRight.Size = new Size(110, 38);
+            btnOpenRight.TabIndex = 0;
+            btnOpenRight.Text = "Open file...";
+            btnOpenRight.UseVisualStyleBackColor = true;
+            btnOpenRight.Click += btnOpenRight_Click;
             // 
             // rtbLeft
             // 
@@ -304,6 +311,7 @@
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             Text = "File Analyzer - Compare Files";
+            FormClosing += CompareForm_FormClosing;
             pnlHeader.ResumeLayout(false);
             pnlHeader.PerformLayout();
             pnlToolbar.ResumeLayout(false);
@@ -340,5 +348,6 @@
         private Button btnOpenRight;
         private RichTextBox rtbLeft;
         private RichTextBox rtbRight;
+        private ToolTip toolTip;
     }
 }
