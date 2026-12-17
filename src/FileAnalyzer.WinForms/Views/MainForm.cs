@@ -22,6 +22,7 @@ namespace FileAnalyzer.WinForms.Views
         private readonly IReadOnlyList<IResultExporter> _exporters;
         private readonly string _exportFolder;
         private readonly ILogger<MainForm> _logger;
+        private readonly BatchAnalysisService _batchAnalysisService;
 
         private bool _isBusy;
         private AnalysisResult? _lastResult;
@@ -32,6 +33,7 @@ namespace FileAnalyzer.WinForms.Views
             FileReaderFactory readerFactory,
             DocumentFolderService folderService,
             DocumentAnalysisService analysisService,
+            BatchAnalysisService batchAnalysisService,
             DocumentFolderWatcher folderWatcher,
             IEnumerable<IResultExporter> exporters,
             UserSettingsStore userSettingsStore,
@@ -44,6 +46,7 @@ namespace FileAnalyzer.WinForms.Views
             _readerFactory = readerFactory;
             _folderService = folderService;
             _analysisService = analysisService;
+            _batchAnalysisService = batchAnalysisService;
             _folderWatcher = folderWatcher;
             _exporters = exporters.OrderBy(exporter => exporter.FormatName).ToList();
             _userSettingsStore = userSettingsStore;
@@ -92,9 +95,9 @@ namespace FileAnalyzer.WinForms.Views
 
         private void lvDocuments_SelectedIndexChanged(object? sender, EventArgs e) => UpdateActionButtons();
 
-        private async void lvDocuments_ItemActivate(object? sender, EventArgs e) => await AnalyzeSelectedDocumentAsync();
+        private async void lvDocuments_ItemActivate(object? sender, EventArgs e) => await AnalyzeSelectedDocumentsAsync();
 
-        private async void btnAnalyze_Click(object? sender, EventArgs e) => await AnalyzeSelectedDocumentAsync();
+        private async void btnAnalyze_Click(object? sender, EventArgs e) => await AnalyzeSelectedDocumentsAsync();
 
         private async void btnBrowse_Click(object? sender, EventArgs e)
         {
@@ -105,10 +108,11 @@ namespace FileAnalyzer.WinForms.Views
 
             using var dialog = new OpenFileDialog
             {
-                Title = "Select a document to analyze",
+                Title = "Select documents to analyze",
                 Filter = option.ToFileDialogFilter(),
                 InitialDirectory = _folderService.FolderPath,
-                RestoreDirectory = true
+                RestoreDirectory = true,
+                Multiselect = true
             };
 
             if (dialog.ShowDialog(this) != DialogResult.OK)
@@ -116,7 +120,7 @@ namespace FileAnalyzer.WinForms.Views
                 return;
             }
 
-            await AnalyzeExternalFileAsync(dialog.FileName);
+            await AnalyzeExternalFilesAsync(dialog.FileNames);
         }
         private void Control_DragEnter(object? sender, DragEventArgs e)
         {
@@ -134,19 +138,14 @@ namespace FileAnalyzer.WinForms.Views
             // Let Windows finish the drop first; otherwise a message box here would freeze File Explorer.
             await Task.Yield();
 
-            if (paths.Length > 1)
+            string[] files = paths.Where(File.Exists).ToArray();
+            if (files.Length == 0)
             {
-                ShowWarning("Please drop a single file. Only one document can be analyzed at a time.");
+                ShowWarning("Folders cannot be analyzed. Please drop one or more files.");
                 return;
             }
 
-            if (Directory.Exists(paths[0]))
-            {
-                ShowWarning("Folders cannot be analyzed. Please drop a single file.");
-                return;
-            }
-
-            await AnalyzeExternalFileAsync(paths[0]);
+            await AnalyzeExternalFilesAsync(files);
         }
 
         private void btnLogout_Click(object? sender, EventArgs e)
@@ -194,7 +193,9 @@ namespace FileAnalyzer.WinForms.Views
                 return;
             }
 
-            string? selectedPath = GetSelectedDocument()?.FullPath;
+            var selectedPaths = new HashSet<string>(
+                GetSelectedDocuments().Select(document => document.FullPath),
+                StringComparer.OrdinalIgnoreCase);
 
             lvDocuments.BeginUpdate();
             lvDocuments.Items.Clear();
@@ -216,7 +217,7 @@ namespace FileAnalyzer.WinForms.Views
                     item.SubItems.Add(DisplayFormatter.FormatDate(document.LastModified));
                     lvDocuments.Items.Add(item);
 
-                    if (string.Equals(document.FullPath, selectedPath, StringComparison.OrdinalIgnoreCase))   // yeni
+                    if (selectedPaths.Contains(document.FullPath))
                     {
                         item.Selected = true;
                     }
@@ -267,8 +268,12 @@ namespace FileAnalyzer.WinForms.Views
             }
         }
 
-        private DocumentInfo? GetSelectedDocument() =>
-            lvDocuments.SelectedItems.Count == 1 ? lvDocuments.SelectedItems[0].Tag as DocumentInfo : null;
+        private IReadOnlyList<DocumentInfo> GetSelectedDocuments() =>
+            lvDocuments.SelectedItems
+                .Cast<ListViewItem>()
+                .Select(item => item.Tag)
+                .OfType<DocumentInfo>()
+                .ToList();
 
         private void ShowDocumentsFolderPath()
         {
@@ -306,29 +311,129 @@ namespace FileAnalyzer.WinForms.Views
         }
 
         // Analyze
-        private async Task AnalyzeSelectedDocumentAsync()
+        private async Task AnalyzeSelectedDocumentsAsync()
         {
-            if (GetSelectedDocument() is not DocumentInfo document)
+            List<string> filePaths = GetSelectedDocuments().Select(document => document.FullPath).ToList();
+            await AnalyzeFilesAsync(filePaths);
+        }
+
+        private async Task AnalyzeExternalFilesAsync(IReadOnlyList<string> filePaths)
+        {
+            List<string> unsupported = filePaths.Where(path => !_readerFactory.IsSupported(path)).ToList();
+
+            if (unsupported.Count > 0)
+            {
+                foreach (string path in unsupported)
+                {
+                    _logger.LogWarning("Unsupported file selected: {FileName}", Path.GetFileName(path));
+                }
+
+                ShowWarning(
+                    $"The following files are not supported and will be skipped:{Environment.NewLine}" +
+                    $"{string.Join(Environment.NewLine, unsupported.Select(Path.GetFileName))}{Environment.NewLine}{Environment.NewLine}" +
+                    $"Supported types: {string.Join(", ", _readerFactory.SupportedExtensions)}");
+            }
+
+            await AnalyzeFilesAsync(filePaths.Except(unsupported).ToList());
+        }
+
+        private async Task AnalyzeFilesAsync(IReadOnlyList<string> filePaths)
+        {
+            if (filePaths.Count == 1)
+            {
+                await AnalyzeAsync(filePaths[0]);
+            }
+            else if (filePaths.Count > 1)
+            {
+                await AnalyzeBatchAsync(filePaths);
+            }
+        }
+
+        private async Task AnalyzeBatchAsync(IReadOnlyList<string> filePaths)
+        {
+            if (_isBusy)
             {
                 return;
             }
 
-            await AnalyzeAsync(document.FullPath);
+            string finalStatus = "Batch analysis failed";
+            var progress = new Progress<BatchProgress>(ShowBatchProgress);
+            var stopwatch = Stopwatch.StartNew();
+
+            SetBusy(true);
+            _logger.LogInformation("Batch analysis started for {DocumentCount} documents", filePaths.Count);
+
+            try
+            {
+                BatchAnalysisResult batch = await Task.Run(() => _batchAnalysisService.Analyze(filePaths, progress));
+
+                foreach (SkippedDocument skipped in batch.Skipped)
+                {
+                    _logger.LogWarning(skipped.Error, "Document skipped: {FilePath}", skipped.FilePath);
+                }
+
+                _logger.LogInformation(
+                    "Batch analysis completed: {AnalyzedCount} analyzed, {SkippedCount} skipped ({ElapsedMilliseconds} ms)",
+                    batch.AnalyzedCount, batch.Skipped.Count, stopwatch.ElapsedMilliseconds);
+
+                if (batch.AnalyzedCount == 1)
+                {
+                    ShowResult(batch.Results[0]);
+                }
+                else if (batch.AnalyzedCount > 1)
+                {
+                    ShowResult(batch.ToCombinedResult($"combined_{batch.AnalyzedCount}_documents"));
+                    lblFileName.Text = $"{batch.AnalyzedCount} documents combined";
+                }
+
+                finalStatus = $"Batch analysis completed: {batch.AnalyzedCount} analyzed, {batch.Skipped.Count} skipped";
+
+                if (batch.Skipped.Count > 0)
+                {
+                    ShowSkippedDocuments(batch.Skipped);
+                }
+            }
+            finally
+            {
+                SetBusy(false);
+                lblStatus.Text = finalStatus;
+            }
         }
 
-        private async Task AnalyzeExternalFileAsync(string filePath)
+        private void ShowBatchProgress(BatchProgress progress)
         {
-            if (!_readerFactory.IsSupported(filePath))
+            progressAnalysis.Value = progress.Total == 0 ? 100 : progress.Completed * 100 / progress.Total;
+            lblStatus.Text = progress.CurrentFilePath is null
+                ? "Combining results..."
+                : $"Analyzing {progress.Completed + 1} of {progress.Total}: {Path.GetFileName(progress.CurrentFilePath)}";
+        }
+
+        private static void ShowSkippedDocuments(IReadOnlyList<SkippedDocument> skipped)
+        {
+            const int MaxListedFiles = 10;
+
+            List<string> lines = skipped
+                .Take(MaxListedFiles)
+                .Select(document => $"• {Path.GetFileName(document.FilePath)}: {DescribeSkipReason(document.Error)}")
+                .ToList();
+
+            if (skipped.Count > MaxListedFiles)
             {
-                string fileName = Path.GetFileName(filePath);
-                _logger.LogWarning("Unsupported file selected: {FileName}", fileName);
-                ShowWarning($"'{fileName}' is not a supported file type.{Environment.NewLine}" +
-                            $"Supported types: {string.Join(", ", _readerFactory.SupportedExtensions)}");
-                return;
+                lines.Add($"... and {skipped.Count - MaxListedFiles} more (see the log file)");
             }
 
-            await AnalyzeAsync(filePath);
+            ShowWarning($"{skipped.Count} file(s) could not be analyzed and were skipped:" +
+                        $"{Environment.NewLine}{Environment.NewLine}{string.Join(Environment.NewLine, lines)}");
         }
+
+        private static string DescribeSkipReason(FileAnalyzerException error) => error switch
+        {
+            DocumentNotFoundException => "the file no longer exists",
+            EmptyDocumentException => "the file contains no readable text",
+            UnsupportedFileTypeException => "the file type is not supported",
+            FileReadException => "the file could not be read",
+            _ => "an unexpected error occurred"
+        };
 
         private async Task AnalyzeAsync(string filePath)
         {
@@ -435,7 +540,10 @@ namespace FileAnalyzer.WinForms.Views
 
         private void UpdateActionButtons()
         {
-            btnAnalyze.Enabled = !_isBusy && lvDocuments.SelectedItems.Count == 1;
+            int selectedCount = lvDocuments.SelectedItems.Count;
+
+            btnAnalyze.Enabled = !_isBusy && selectedCount > 0;
+            btnAnalyze.Text = selectedCount > 1 ? $"Analyze ({selectedCount})" : "Analyze";
             btnExport.Enabled = !_isBusy && _lastResult != null;
         }
 
