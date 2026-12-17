@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using FileAnalyzer.Core.Export;
 using FileAnalyzer.Core.Options;
 using Microsoft.Extensions.Options;
+using FileAnalyzer.WinForms.Settings;
 
 namespace FileAnalyzer.WinForms.Views
 {
@@ -24,6 +25,8 @@ namespace FileAnalyzer.WinForms.Views
 
         private bool _isBusy;
         private AnalysisResult? _lastResult;
+        private readonly UserSettingsStore _userSettingsStore;
+        private readonly Func<SettingsForm> _createSettingsForm;
 
         public MainForm(
             FileReaderFactory readerFactory,
@@ -31,6 +34,8 @@ namespace FileAnalyzer.WinForms.Views
             DocumentAnalysisService analysisService,
             DocumentFolderWatcher folderWatcher,
             IEnumerable<IResultExporter> exporters,
+            UserSettingsStore userSettingsStore,
+            Func<SettingsForm> createSettingsForm,
             IOptions<FileAnalyzerOptions> options,
             ILogger<MainForm> logger)
         {
@@ -41,6 +46,8 @@ namespace FileAnalyzer.WinForms.Views
             _analysisService = analysisService;
             _folderWatcher = folderWatcher;
             _exporters = exporters.OrderBy(exporter => exporter.FormatName).ToList();
+            _userSettingsStore = userSettingsStore;
+            _createSettingsForm = createSettingsForm;
             _exportFolder = options.Value.ExportFolder;
             _logger = logger;
 
@@ -53,7 +60,7 @@ namespace FileAnalyzer.WinForms.Views
 
         private void MainForm_Load(object? sender, EventArgs e)
         {
-            lblDocumentsFolder.Text = $"Documents: {_folderService.FolderPath}";
+            ShowDocumentsFolderPath();
 
             foreach (FileTypeOption option in FileTypeOption.CreateAll(_readerFactory.SupportedExtensions))
             {
@@ -166,6 +173,19 @@ namespace FileAnalyzer.WinForms.Views
             }
         }
 
+        private void btnSettings_Click(object sender, EventArgs e)
+        {
+            using SettingsForm settingsForm = _createSettingsForm();
+            settingsForm.DocumentsFolder = _folderService.FolderPath;
+
+            if (settingsForm.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            ChangeDocumentsFolder(settingsForm.DocumentsFolder);
+        }
+
         // Document List
         private void LoadDocuments()
         {
@@ -249,6 +269,41 @@ namespace FileAnalyzer.WinForms.Views
 
         private DocumentInfo? GetSelectedDocument() =>
             lvDocuments.SelectedItems.Count == 1 ? lvDocuments.SelectedItems[0].Tag as DocumentInfo : null;
+
+        private void ShowDocumentsFolderPath()
+        {
+            lblDocumentsFolder.Text = $"Documents: {_folderService.FolderPath}";
+        }
+
+        private void ChangeDocumentsFolder(string newFolder)
+        {
+            string oldFolder = _folderService.FolderPath;
+
+            if (string.Equals(newFolder, oldFolder, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            try
+            {
+                _userSettingsStore.SaveDocumentsFolder(newFolder);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "Settings could not be saved to {FileName}", UserSettingsStore.FileName);
+                MessageBox.Show("The settings could not be saved, so the documents folder was not changed.",
+                    "Settings Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            _folderService.ChangeFolder(newFolder);
+            _logger.LogInformation("Documents folder changed from {OldFolder} to {NewFolder}", oldFolder, newFolder);
+
+            ShowDocumentsFolderPath();
+            StartWatchingDocumentsFolder();
+            LoadDocuments();
+            lblStatus.Text = $"Documents folder changed: {lvDocuments.Items.Count} file(s)";
+        }
 
         // Analyze
         private async Task AnalyzeSelectedDocumentAsync()
@@ -374,6 +429,7 @@ namespace FileAnalyzer.WinForms.Views
             btnRefresh.Enabled = !busy;
             btnBrowse.Enabled = !busy;
             btnLogout.Enabled = !busy;
+            btnSettings.Enabled = !busy;
             UpdateActionButtons();
         }
 
@@ -446,7 +502,5 @@ namespace FileAnalyzer.WinForms.Views
                     "Export Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
-
-        
     }
 }

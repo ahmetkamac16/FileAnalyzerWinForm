@@ -60,6 +60,7 @@ partial class MainForm
         statusMain = new StatusStrip();
         progressAnalysis = new ToolStripProgressBar();
         lblStatus = new ToolStripStatusLabel();
+        btnSettings = new Button();
         pnlHeader.SuspendLayout();
         pnlToolbar.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)splitMain).BeginInit();
@@ -92,6 +93,7 @@ partial class MainForm
         // pnlHeader
         // 
         pnlHeader.BackColor = Color.FromArgb(36, 87, 166);
+        pnlHeader.Controls.Add(btnSettings);
         pnlHeader.Controls.Add(lblTitle);
         pnlHeader.Controls.Add(btnLogout);
         pnlHeader.Dock = DockStyle.Top;
@@ -431,6 +433,17 @@ partial class MainForm
         lblStatus.Text = "Ready";
         lblStatus.TextAlign = ContentAlignment.MiddleLeft;
         // 
+        // btnSettings
+        // 
+        btnSettings.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnSettings.Location = new Point(886, 14);
+        btnSettings.Name = "btnSettings";
+        btnSettings.Size = new Size(90, 30);
+        btnSettings.TabIndex = 1;
+        btnSettings.Text = "Settings";
+        btnSettings.UseVisualStyleBackColor = true;
+        btnSettings.Click += btnSettings_Click;
+        // 
         // MainForm
         // 
         AutoScaleDimensions = new SizeF(7F, 17F);
@@ -506,4 +519,5 @@ partial class MainForm
     private Button btnBrowse;
     private Panel pnlResultActions;
     private Button btnExport;
+    private Button btnSettings;
 }

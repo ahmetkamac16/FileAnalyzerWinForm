@@ -108,4 +108,28 @@ public class DocumentFolderServiceTests : IDisposable
     {
         Assert.Throws<DocumentFolderAccessException>(() => _service.GetDocuments(new[] { ".txt" }));
     }
+
+    [Fact]
+    public void ChangeFolder_ListsDocumentsFromNewFolder()
+    {
+        string newFolder = Path.Combine(_documentsFolder, "other");
+        Directory.CreateDirectory(newFolder);
+        File.WriteAllText(Path.Combine(newFolder, "moved.txt"), "content");
+
+        _service.ChangeFolder(newFolder);
+
+        Assert.Equal(newFolder, _service.FolderPath);
+        Assert.Equal(new[] { "moved.txt" }, _service.GetDocuments(new[] { ".txt" }).Select(d => d.Name));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ChangeFolder_BlankPath_ThrowsAndKeepsCurrentFolder(string blankPath)
+    {
+        string currentFolder = _service.FolderPath;
+
+        Assert.Throws<ArgumentException>(() => _service.ChangeFolder(blankPath));
+        Assert.Equal(currentFolder, _service.FolderPath);
+    }
 }

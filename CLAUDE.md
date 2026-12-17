@@ -76,7 +76,7 @@ FileAnalyzer.slnx
 - Bir dosyanın desteklenip desteklenmediği `FileReaderFactory.IsSupported` ile sorulur. Arayüzde uzantı karşılaştırması yapılmaz.
 - Okuma, analiz ve gösterme ayrı sınıflardadır (`IFileReader` → `TextAnalyzer` / `PunctuationAnalyzer` → reporter / form).
 - Analiz sonuçları değişmez (`record`) tiplerdir; analizörler ortak bir nesneyi değiştirmez, sonuç döndürür.
-- Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır.
+- Klasör listeleme (`DocumentFolderService`) ve okuma-analiz akışı (`DocumentAnalysisService`) Core'dadır. Klasör yolu çalışma anında `DocumentFolderService.ChangeFolder` ile değiştirilebilir; servis Singleton olduğu için değişiklik tüm oturumlarda geçerlidir.
 - Doküman klasörü `DocumentFolderWatcher` (Core, `FileSystemWatcher` sarmalayıcısı) ile izlenir. Desteklenen uzantılardaki değişiklikler 500 ms debounce ile tek bir `DocumentsChanged` olayına dönüştürülür. Olay arka plan thread'inde tetiklenir; arayüz UI thread'ine kendisi geçer. Watcher durum tuttuğu için DI'a `Transient` kaydedilir; her kullanan kendi örneğini alır. MailWorker Service de aynı sınıfı kullanacaktır.
 - `DocumentAnalysisService.Analyze` opsiyonel bir `IProgress<AnalysisStage>` alır ve aşamaları (`Reading`, `AnalyzingWords`, `AnalyzingPunctuation`, `Completed`) bildirir. Parametre verilmezse davranış değişmez.
 - Toplu analiz `BatchAnalysisService` ile yapılır; bilinen hatalar dosyayı atlatır, işlem durmaz.
@@ -93,7 +93,8 @@ FileAnalyzer.slnx
 - `FileAnalyzerOptions` Core'dadır ama ayar okuma ve `DocumentFolderService` kaydı uygulama projesinin (`Program.cs`) işidir; Core, Configuration paketlerine bağımlı değildir.
 - Loglama .NET'in `ILogger<T>` arayüzüyle yapılır; Serilog dosyaya yazar (`Logs/log-yyyyMMdd.txt`, format `[yyyy-MM-dd HH:mm:ss] LEVEL - mesaj`). Log mesajlarında string interpolation değil, mesaj şablonu (`{Property}`) kullanılır.
 - Serilog kurulumu (`LoggingSetup`, `LevelNameEnricher`) her uygulama projesinde ayrı tutulur; Core Serilog'a bağımlı değildir.
- 
+- `appsettings.json` uygulamanın varsayılan ayarlarıdır ve uygulama tarafından yazılmaz. Kullanıcının değiştirdiği ayarlar exe klasöründeki `usersettings.json` dosyasına (`UserSettingsStore`) yazılır. Bu dosya `appsettings.json`'dan sonra yapılandırma kaynağı olarak eklenir ve aynı anahtarları ezer; silinirse varsayılanlara dönülür. JSON anahtarları `FileAnalyzerOptions.SectionName` ve `nameof(...)` ile üretilir.
+
 ### Kimlik doğrulama
  
 - Kimlik doğrulama (`AuthService`, `PasswordHasher`, `IUserRepository`, `TxtUserRepository`) Core'dadır. `AuthService` log yazmaz; doğrulama ve iş kuralı hatalarını `AuthResult.Fail` olarak döndürür, depolama hataları `UserStoreException` olarak fırlatılır.
@@ -114,7 +115,8 @@ FileAnalyzer.slnx
 - Uygulama akışını `Program.cs` yönetir: her oturum ayrı bir DI scope'unda çalışır (LoginForm → MainForm). Logout, MainForm'daki `LogoutRequested` özelliğiyle bildirilir ve yeni bir LoginForm açılır. Formlar birbirini oluşturmaz.
 - Auth servisleri ve kullanıcı dosyası yolu (`Users/users.txt`) WinForms `Program.cs`'te kaydedilir; ConsoleApp kimlik doğrulama kullanmaz.
 - Form dosyaları `Views/` altındadır; namespace `FileAnalyzer.WinForms.Views`. Görünüme özel yardımcılar (`FileTypeOption`, `DisplayFormatter`) `Presentation/` altındadır; iş mantığı içermez, Core'dan gelen veriyi gösterime hazırlar.
- 
+- Bir form başka bir formu açacaksa formu `new` ile değil, DI'a kaydedilmiş bir factory (`Func<SettingsForm>`) ile alır.
+
 **Olaylar ve hata yönetimi**
  
 - Olay metotları ince tutulur; `sender` parametresi `object?` olarak yazılır. `async void` yalnızca olay metotlarında kullanılır ve asıl işi yapan `async Task` metotlarını çağırır; try/catch bu metotlarda, arayüz sınırında yapılır.
@@ -147,7 +149,12 @@ FileAnalyzer.slnx
 - SaveFileDialog filtresi `FormatName`'e göre sıralanmış exporter'lardan üretilir. Dialog `ExportFolder` klasöründe, `ExportFileName.Create` ile üretilen önerilen adla açılır.
 - Kullanıcı tanınan bir uzantı yazdıysa o uzantının formatı, yazmadıysa seçili filtrenin formatı kullanılır; böylece üzerine yazma uyarısı her zaman gerçekten yazılan dosya için gösterilir.
 - Dışa aktarılan sonuç, ekranda gösterilen sonuçtur (`_lastResult`). Başarılı export INFO, başarısız export ERROR olarak loglanır.
- 
+
+**Ayarlar**
+
+- SettingsForm yalnızca arayüzdür: mevcut yolu gösterir ve kullanıcının seçtiği yolu `DocumentsFolder` özelliğiyle geri verir. Yol yalnızca `FolderBrowserDialog` ile seçilebilir (kutu ReadOnly), böylece her zaman var olan bir klasördür.
+- Klasör değiştirme sırası (`ChangeDocumentsFolder`): önce `usersettings.json`'a kaydet, sonra `ChangeFolder`, watcher'ı yeniden başlat ve listeyi yenile. Kayıt başarısız olursa hiçbir şey değişmez ve kullanıcıya bildirilir.
+
 **Loglama**
  
 - Eski log dosyaları Serilog'un `retainedFileTimeLimit` özelliğiyle uygulama açılışında silinir. Gün sayısı `FileAnalyzer:LogRetentionDays` ayarından okunur (varsayılan 30). Logger Host'tan önce oluşturulduğu için bu değer `LoggingSetup` içinde doğrudan `appsettings.json`'dan okunur. `retainedFileCountLimit` kapatılmıştır; tek kural gün sayısıdır.
@@ -157,6 +164,7 @@ FileAnalyzer.slnx
 - Docking sırası `Controls.Add` sırasıyla belirlenir (ilk eklenen en önde, en son yerleşir). Sıra Designer arayüzünden düzeltilemezse `*.Designer.cs` dosyasındaki `Controls.Add` satırlarının sırası değiştirilir (önce Designer sekmesi kapatılır).
 - Formun fontu punto cinsindendir (`GraphicsUnit.Point`, `AutoScaleDimensions = 7F, 17F`).
 - Kontroller dolu bir kaba eklenecekse önce hedef kap seçilip Toolbox'taki kontrole çift tıklanır.
+- Formlardaki public, setter'ı da public olan özelliklere `[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]` eklenir; aksi halde build WFO1000 hatası verir.
 
 ## Analiz kuralları
 
@@ -218,6 +226,6 @@ WinForms projesi:
   - [x] 9.1 Eski log dosyalarının temizlenmesi
   - [x] 9.2 Excel'e export
   - [x] 9.3 FileSystemWatcher ile klasör izleme
-  - [ ] 9.4 Ayarlar ekranı (FolderBrowserDialog)
+  - [x] 9.4 Ayarlar ekranı (FolderBrowserDialog)
   - [ ] 9.5 Çoklu dosya seçimi
 - [ ] Adım 10: README, ekran görüntüleri, teslim

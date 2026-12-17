@@ -5,16 +5,16 @@ namespace FileAnalyzer.Core.Documents
 {
     public class DocumentFolderService
     {
-        public string FolderPath { get; }
+        public string FolderPath { get; private set; }
 
         public DocumentFolderService(string folderPath)
         {
-            if (string.IsNullOrWhiteSpace(folderPath))
-            {
-                throw new ArgumentException("The documents folder path must be provided.", nameof(folderPath));
-            }
+            FolderPath = ValidateFolderPath(folderPath);
+        }
 
-            FolderPath = folderPath;
+        public void ChangeFolder(string folderPath)
+        {
+            FolderPath = ValidateFolderPath(folderPath);
         }
 
         public bool EnsureFolderExists()
@@ -59,5 +59,15 @@ namespace FileAnalyzer.Core.Documents
             || ex is UnauthorizedAccessException
             || ex is ArgumentException
             || ex is NotSupportedException;
+
+        private static string ValidateFolderPath(string folderPath)
+        {
+            if (string.IsNullOrWhiteSpace(folderPath))
+            {
+                throw new ArgumentException("The documents folder path must be provided.", nameof(folderPath));
+            }
+
+            return folderPath;
+        }
     }
 }

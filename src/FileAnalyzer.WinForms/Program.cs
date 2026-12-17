@@ -5,13 +5,17 @@ using FileAnalyzer.Core.Documents;
 using FileAnalyzer.Core.Exceptions;
 using FileAnalyzer.Core.Options;
 using FileAnalyzer.WinForms.Logging;
+using FileAnalyzer.WinForms.Settings;
 using FileAnalyzer.WinForms.Views;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Serilog;
+using FileAnalyzer.WinForms.Settings;
+using Microsoft.Extensions.Configuration;
 
 namespace FileAnalyzer.WinForms
 {
@@ -64,6 +68,8 @@ namespace FileAnalyzer.WinForms
                 ContentRootPath = AppContext.BaseDirectory
             });
 
+            builder.Configuration.AddJsonFile(UserSettingsStore.FileName, optional: true, reloadOnChange: false);
+
             builder.Logging.ClearProviders();
             builder.Services.AddSerilog();
             builder.Services.AddFileAnalyzerCore();
@@ -72,8 +78,8 @@ namespace FileAnalyzer.WinForms
                 .Bind(builder.Configuration.GetSection(FileAnalyzerOptions.SectionName))
                 .Validate(options => !string.IsNullOrWhiteSpace(options.DocumentsFolder),
                     $"'{FileAnalyzerOptions.SectionName}:DocumentsFolder' must be set in appsettings.json.")
-                .Validate(options => !string.IsNullOrWhiteSpace(options.ExportFolder),
-                    $"'{FileAnalyzerOptions.SectionName}:ExportFolder' must be set in appsettings.json.");
+                .Validate(options => !string.IsNullOrWhiteSpace(options.DocumentsFolder),
+                    $"'{FileAnalyzerOptions.SectionName}:DocumentsFolder' must be set in appsettings.json or {UserSettingsStore.FileName}.");
 
             builder.Services.Replace(ServiceDescriptor.Singleton(services =>
             {
@@ -89,9 +95,13 @@ namespace FileAnalyzer.WinForms
             builder.Services.AddSingleton<IUserRepository>(_ =>
                 new TxtUserRepository(Path.Combine(AppContext.BaseDirectory, "Users", "users.txt")));
             builder.Services.AddSingleton<AuthService>();
-
+            builder.Services.AddSingleton(
+                new UserSettingsStore(Path.Combine(AppContext.BaseDirectory, UserSettingsStore.FileName)));
             builder.Services.AddTransient<LoginForm>();
             builder.Services.AddTransient<MainForm>();
+            builder.Services.AddTransient<SettingsForm>();
+            
+            builder.Services.AddTransient<Func<SettingsForm>>(services => () => services.GetRequiredService<SettingsForm>());
 
             return builder.Build();
         }
