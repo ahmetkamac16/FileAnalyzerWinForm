@@ -225,7 +225,7 @@ WinForms projesi:
 - [x] Adım 6: Async analiz, ilerleme ve sonuç tabloları
 - [x] Adım 7: Gözat ve sürükle-bırak
 - [x] Adım 8: SaveFileDialog ile export
-- [ ] Adım 9: Bonuslar
+- [x] Adım 9: Bonuslar
   - [x] 9.1 Eski log dosyalarının temizlenmesi
   - [x] 9.2 Excel'e export
   - [x] 9.3 FileSystemWatcher ile klasör izleme
